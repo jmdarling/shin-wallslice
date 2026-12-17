@@ -115,7 +115,9 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await choose(devices.map((d) => d.id));
   await size('3840 × 2868 px');
-  await choose([devices[5].id]);
+  await choose(['14-inch-macbook-pro-proled-xdr']);
+  await size('3024 × 1986 px');
+  await choose(['generic-16x9-4k']);
   await size('3840 × 2160 px');
   const phone = page.getByRole('checkbox', {
     name: devices[0].name,

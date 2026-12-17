@@ -17,7 +17,7 @@ _[View the comparison full size](docs/images/device-outputs.png). One original, 
 
 shin-wallslice runs on your own server in a single container. Cropping and exports use local image processing; no account, database, or second container is required. Optional AI can suggest names and frame a detected subject through a vision service you configure.
 
-- **Fit your screens:** six bundled device presets, live source-size guidance before upload, independent crop positioning, and exact output dimensions.
+- **Fit your screens:** seven bundled device presets, live source-size guidance before upload, independent crop positioning, and exact output dimensions.
 - **Choose your framing:** local Smart (entropy), five anchors, or optional Smart (AI), with pointer, touch, and keyboard adjustments.
 - **Make shadows black:** OLEDify automatically recommends per-image defaults locally, optionally refines the cutoff with AI, and keeps manual control available.
 - **Take the results:** lossless PNGs individually or in a ZIP, optionally organized into device folders. ZIPs and server saves also include your unchanged upload in `originals/`. Configure an output directory to save the same files directly to your server, with confirmation before replacement.
@@ -202,12 +202,12 @@ the browser, not that the browser saved the file to your device.
 </picture>
 
 Choose **Output devices** on Input before finding an image. First use selects
-**iPhone 18 Pro Max** and **M5 iPad Pro 11-inch**; later visits restore your saved
+**iPhone 18 Pro Max** and **iPad Pro 11-inch (M5)**; later visits restore your saved
 choices. **Recommended source dimensions** updates immediately as you select or
 deselect devices, before you upload. The recommendation is width × height in
 pixels: the largest selected output width and the largest selected output height,
 which can come from different devices. The default choices recommend
-**2420 × 2868 px**; all six presets recommend **3840 × 2868 px**.
+**2420 × 2868 px**; all seven presets recommend **3840 × 2868 px**.
 
 This is guidance, not an upload requirement. Smaller images and other aspect
 ratios still work; individual crops may need upscaling. With nothing selected,
@@ -291,14 +291,21 @@ Individual PNGs always retain the device suffix. Install the downloaded file as 
 
 ## Devices and output sizes
 
-| Preset                        | Output pixels | Shape     |
-| ----------------------------- | ------------- | --------- |
-| iPhone 18 Pro Max             | 1320 × 2868   | Portrait  |
-| M5 iPad Pro 11-inch           | 2420 × 2420   | Square    |
-| M5 iPad Pro 13-inch           | 2752 × 2752   | Square    |
-| M1, 2020 MacBook Air          | 2560 × 1600   | Landscape |
-| 14-inch, Nov 2024 MacBook Pro | 3024 × 1964   | Landscape |
-| Generic 16:9 4K               | 3840 × 2160   | Landscape |
+| Preset                                             | Output pixels | Shape     |
+| -------------------------------------------------- | ------------- | --------- |
+| iPhone 18 Pro Max                                  | 1320 × 2868   | Portrait  |
+| iPad Pro 11-inch (M5)                              | 2420 × 2420   | Square    |
+| iPad Pro 13-inch (M5)                              | 2752 × 2752   | Square    |
+| MacBook Air (M1, 2020)                             | 2560 × 1600   | Landscape |
+| MacBook Pro (14-inch, M4, 2024)                    | 3024 × 1964   | Landscape |
+| MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max) | 3024 × 1986   | Landscape |
+| Generic 4K (16:9)                                  | 3840 × 2160   | Landscape |
+
+For the 14-inch M5 Pro MacBook Pro, check the display name in **About This Mac**.
+If it says **PROLED XDR**, choose **MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max)** (available
+in v1.8.0 source builds). Selected alone, it recommends **3024 × 1986 px**.
+The **MacBook Pro (14-inch, M4, 2024)** preset produces **3024 × 1964 px**, 22 pixels shorter.
+You can select both and adjust each crop independently.
 
 The Input source-size recommendation uses these output dimensions, including the square tablet sizes. For a single selection it equals that preset's dimensions. It does not rotate presets or change output sizes.
 
@@ -775,7 +782,7 @@ pnpm --filter @shin-wallslice/client exec playwright install --with-deps chromiu
 For a faster architecture runtime check under emulation, append `--quick` after
 the image and engine arguments, e.g.
 `node scripts/docker-smoke.mjs shin-wallslice:amd64 podman --quick`. This uses a
-smaller source while still checking all six PNGs, ZIP contents, and OLEDify.
+smaller source while still checking all seven PNGs, ZIP contents, and OLEDify.
 Default CI/release checks retain both full 8K source cases on native runners.
 
 With Docker Buildx and emulation configured, build and exercise each supported architecture separately:

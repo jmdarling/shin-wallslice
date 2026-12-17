@@ -20,6 +20,7 @@ async function json(path, init) {
   return r.json();
 }
 const catalog = await json('/api/catalog');
+if (catalog.devices.length !== 7) throw new Error('Expected seven presets');
 const quick = process.env.WALLSLICE_SMOKE_QUICK === '1';
 for (const width of quick ? [1800] : [7680, 8192]) {
   // A spatial colour gradient exercises real resampling while keeping the fixture reproducible.
@@ -48,7 +49,7 @@ for (const width of quick ? [1800] : [7680, 8192]) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ crops: job.smart, oled: true, threshold: 24 }),
   });
-  if (Object.keys(output.outputs).length !== 6)
+  if (Object.keys(output.outputs).length !== catalog.devices.length)
     throw new Error('Missing outputs');
   const zipResponse = await fetch(
     `${base}/api/jobs/${job.id}/zip/${output.revision}?name=container-test`,
@@ -58,7 +59,8 @@ for (const width of quick ? [1800] : [7680, 8192]) {
     new Uint8ArrayReader(new Uint8Array(await zipResponse.arrayBuffer())),
   );
   const entries = await reader.getEntries();
-  if (entries.length !== 7) throw new Error('Wrong archive entry count');
+  if (entries.length !== catalog.devices.length + 1)
+    throw new Error('Wrong archive entry count');
   const original = entries.find(
     (e) => e.filename === 'originals/container-test.jpg',
   );
@@ -97,7 +99,7 @@ for (const width of quick ? [1800] : [7680, 8192]) {
   await reader.close();
   await json(`/api/jobs/${job.id}`, { method: 'DELETE' });
   console.log(
-    `Complete ${width}×${height} workflow passed with all six presets and OLEDify.`,
+    `Complete ${width}×${height} workflow passed with all seven presets and OLEDify.`,
   );
 }
 const preferences = {

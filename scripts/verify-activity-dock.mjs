@@ -153,7 +153,7 @@ try {
     }),
   );
   await page
-    .getByRole('checkbox', { name: 'M5 iPad Pro 13-inch', exact: true })
+    .getByRole('checkbox', { name: 'iPad Pro 13-inch (M5)', exact: true })
     .check();
   await settled();
   await expand();
@@ -193,7 +193,7 @@ try {
     'Dismissed app error survives Start over, wallpaper history clears, correct retry resolves failure',
   );
   await page
-    .getByRole('checkbox', { name: 'M5 iPad Pro 13-inch', exact: true })
+    .getByRole('checkbox', { name: 'iPad Pro 13-inch (M5)', exact: true })
     .uncheck();
   await page
     .locator('input[type=file]')

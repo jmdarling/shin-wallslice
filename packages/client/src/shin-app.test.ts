@@ -250,10 +250,18 @@ test('Input recommendation uses independent catalog maxima, single outputs and a
   checked(a, bundledDevices[0]!.name);
   await a.updateComplete;
   expect(recommendation().textContent).toContain('3840 × 2752 px');
-  for (const device of bundledDevices.slice(1, 5)) checked(a, device.name);
+  const proled = 'MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max)';
+  const fourK = 'Generic 4K (16:9)';
+  for (const device of bundledDevices.slice(1)) {
+    if (device.name !== proled && device.name !== fourK)
+      checked(a, device.name);
+  }
   await a.updateComplete;
   expect(recommendation().textContent).toContain('3840 × 2160 px');
-  checked(a, bundledDevices[5]!.name);
+  checked(a, fourK);
+  await a.updateComplete;
+  expect(recommendation().textContent).toContain('3024 × 1986 px');
+  checked(a, proled);
   checked(a, bundledDevices[1]!.name);
   await a.updateComplete;
   expect(recommendation().textContent).toContain('2420 × 2420 px');

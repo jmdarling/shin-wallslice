@@ -752,13 +752,31 @@ and [CA submission materials](docs/maintainers/community-applications.md).
 
 The client is Lit + Web Awesome with Vite. The server is Fastify + Sharp. Both packages use strict TypeScript and ES modules, Node.js 24 LTS, pnpm 11.25.0, and Vitest.
 
-From a source checkout with the prerequisites installed:
+### Local development with mise
+
+With [mise](https://mise.jdx.dev/) installed, review [mise.toml](mise.toml)
+and run the following from the repository root on first use.
+
+```sh
+mise trust && mise install && mise run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). On subsequent starts, run
+`mise run dev`. It installs dependencies from the frozen lockfile and starts
+both servers on loopback. To prepare for browser tests, run
+`mise exec -- pnpm test:browser:install` once.
+
+### Local development with Node.js and pnpm
+
+With Node.js 24 and pnpm 11.25.0 installed, run the following from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm test:browser:install
 pnpm dev
 ```
+
+### Running and verifying the app
 
 Open **[http://localhost:5173](http://localhost:5173)**. Vite proxies `/api` to Fastify at `127.0.0.1:3000`; keep that server port for the default proxy, or update `packages/client/vite.config.ts` for a different development port. The server compiles TypeScript in watch mode and Node restarts compiled JavaScript in watch mode. Ctrl+C stops both packages. Production uses `pnpm build` and `pnpm start`, with one Fastify port.
 

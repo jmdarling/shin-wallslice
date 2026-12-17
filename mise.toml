@@ -1,0 +1,8 @@
+[tools]
+node = "24"
+pnpm = "11.25.0"
+
+[tasks.dev]
+description = "Install locked dependencies and start the local development servers"
+env = { SHIN_WALLSLICE_HOST = "127.0.0.1" }
+run = ["pnpm install --frozen-lockfile", "pnpm dev"]

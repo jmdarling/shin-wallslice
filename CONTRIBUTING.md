@@ -4,7 +4,18 @@ Use GitHub issues for bugs and scoped feature requests. Provide reproduction ste
 expected/actual behavior, version/environment, and testable success criteria. Redact
 secrets, private images, and configuration. Check for existing issues and PRs first.
 
-Install Node.js 24 and `pnpm@11.25.0`, then:
+With [mise](https://mise.jdx.dev/), review `mise.toml` and run this from the
+repository root on first use:
+
+```sh
+mise trust && mise install && mise run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). Use `mise run dev` on
+subsequent starts. The task installs locked dependencies and binds the API to
+loopback. For browser tests, run `mise exec -- pnpm test:browser:install` once.
+
+Without mise, install Node.js 24 and `pnpm@11.25.0`, then:
 
 ```sh
 pnpm install --frozen-lockfile

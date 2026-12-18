@@ -48,10 +48,10 @@ shin-wallslice runs on your own server in a single container. Cropping and expor
 **Unraid:** [import the supplied template and Apply](docs/unraid.md). Community
 Applications listing is pending. No source checkout or build is needed.
 
-**Install version 2.0.0** for Linux amd64 and arm64. The
+**Install version 2.1.0** for Linux amd64 and arm64. The
 commands below install it without registry login. See the
-[release](https://github.com/jmdarling/shin-wallslice/releases/tag/v2.0.0) and
-[2.0.0 changes](docs/maintainers/v2.0.0-release-notes.md). The release records the
+[release](https://github.com/jmdarling/shin-wallslice/releases/tag/v2.1.0) and
+[2.1.0 changes](docs/maintainers/v2.1.0-release-notes.md). The release records the
 exact digest, native runtime checks, SBOM/provenance, and vulnerability reports.
 
 Allow **4 GiB application RAM** and **4 GiB free writable temporary disk**. One
@@ -74,7 +74,7 @@ docker run -d \
   --memory=4g \
   -p 8080:3000 \
   --mount type=volume,src=shin-wallslice-data,dst=/data \
-  ghcr.io/jmdarling/shin-wallslice:2.0.0
+  ghcr.io/jmdarling/shin-wallslice:2.1.0
 ```
 
 Open [http://localhost:8080](http://localhost:8080), or
@@ -101,7 +101,7 @@ is needed. Its contents are:
 ```yaml
 services:
   wallslice:
-    image: ghcr.io/jmdarling/shin-wallslice:2.0.0
+    image: ghcr.io/jmdarling/shin-wallslice:2.1.0
     container_name: shin-wallslice
     restart: unless-stopped
     mem_limit: 4g
@@ -199,7 +199,7 @@ the browser, not that the browser saved the file to your device.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/input-dark.png">
-  <img alt="Input screen with output-device choices, recommended source dimensions, and file picker/drop/paste area" src="docs/images/input-light.png" width="1440">
+  <img alt="Input with the More actions menu open to Fill missing wallpapers above the upload and device choices" src="docs/images/input-light.png" width="1440">
 </picture>
 
 Choose **Output devices** on Input before finding an image. First use selects
@@ -393,8 +393,8 @@ v2.0.0 or later. Use the
 save a wallpaper first to create the directory. Files on your computer need to
 be copied into that directory in their exported layout before they can be found.
 
-1. On Input, open **Fill missing wallpapers**. Choose one device and **Scan saved wallpapers**. Your normal upload selections stay unchanged.
-2. Review **Ready**. These are preselected and fit without enlargement. Open a preview to move the frame by dragging or using arrow keys (Shift moves ten pixels). Choose **Apply framing** or **Cancel**. Use the checkbox to include or exclude a wallpaper.
+1. In the Input header, open **More actions** (⋮) and choose **Fill missing wallpapers**. The menu and per-wallpaper crop choices arrived in v2.1.0. In v2.0.0, use the button beside the heading. Choose one device and **Scan saved wallpapers**. Your normal upload selections stay unchanged.
+2. Review **Ready**. These are preselected and fit without enlargement. Open a preview to choose **Smart (entropy)** or a corner or center anchor. Fine-tune by dragging or using arrow keys (Shift moves ten pixels). Choose **Apply framing** or **Cancel**. Use the checkbox to include or exclude a wallpaper.
 3. Check **Needs enlargement** for any softer crops you want to include individually. Selections carry across groups. **Already saved** is read-only. **Blocked** appears when a name needs attention on disk.
 4. Check the count and relative path, then choose **Save N to server**. The saved **Organize into device folders** preference from Download determines the layout. Keep this page open while saving. Expand the dock for progress, filenames and failures. **Rescan** starts a fresh review.
 
@@ -418,6 +418,13 @@ If nothing fits, the least enlargement wins, preferring an original on a tie.
 | `generic-16x9-4k/Solar Drift.png`                                   | Ready from 3840 × 2160                          |
 | `Last Light-14-inch-nov-2024-macbook-pro.png`                       | 3024 × 1964 needs about 1.1% enlargement        |
 | `Eclipse-14-inch-macbook-pro-proled-xdr.png`                        | Already saved, even with device folders enabled |
+
+Open **Solar Drift**. Each scan starts with local **Smart (entropy)** framing,
+even if you use AI for uploads. Choose the top-right corner, drag the frame
+left, then choose **Reset position** to return to the right edge. Focus the
+frame and press Shift + Left Arrow once to move ten source pixels left.
+Choose **Apply framing**. Only Solar Drift changes. Reopening it and choosing
+**Cancel** discards any new edits. Fill never sends images to an AI provider.
 
 With device folders enabled, **Save 2 to server** creates only
 `14-inch-macbook-pro-proled-xdr/Dusk Ridges.png` and
@@ -469,7 +476,7 @@ docker run -d \
   -p 8080:3000 \
   --mount type=volume,src=shin-wallslice-data,dst=/data \
   --mount type=bind,src="$(pwd)/config/local.json",dst=/config/config.json,readonly \
-  ghcr.io/jmdarling/shin-wallslice:2.0.0
+  ghcr.io/jmdarling/shin-wallslice:2.1.0
 ```
 
 Use the absolute path to your private JSON file in the mount source. The file must exist and be readable by UID 1000; its parent directories must be traversable by that user. Protect files containing tokens from other users while granting that read access. The application does not need write access to `/config`. Do not place private files elsewhere in the build context and assume they will be ignored.
@@ -555,7 +562,7 @@ docker run -d \
   -e SHIN_WALLSLICE_HOST=0.0.0.0 \
   -e SHIN_WALLSLICE_PORT=3456 \
   -e SHIN_WALLSLICE_AI_ENABLED=false \
-  ghcr.io/jmdarling/shin-wallslice:2.0.0
+  ghcr.io/jmdarling/shin-wallslice:2.1.0
 ```
 
 This replaces the quick-start container, rather than running alongside it. The browser still uses port 8080. The built-in health check reads the effective configuration, including the overridden port.
@@ -671,16 +678,16 @@ The image defaults to non-root `node` with UID/GID 1000. The [Unraid template](d
 ### Update and roll back
 
 Back up preferences, private configuration, and any persistent output directories; download or save active outputs first.
-Examples pin `:2.0.0` for reproducibility. To upgrade, choose a newer verified exact
+Examples pin `:2.1.0` for reproducibility. To upgrade, choose a newer verified exact
 version from the release notes, replace the image tag in your run/Compose settings,
 and recreate using the same data volume, ports, and optional configuration.
-Alternatively `:2`, `:2.0`, or `:latest` track their stable release series.
+Alternatively `:2`, `:2.1`, or `:latest` track their stable release series.
 Publication makes images available; it never automatically updates your server.
 
 For Docker run:
 
 ```sh
-docker pull ghcr.io/jmdarling/shin-wallslice:2.0.0
+docker pull ghcr.io/jmdarling/shin-wallslice:2.1.0
 docker stop shin-wallslice
 docker rm shin-wallslice
 ```
@@ -690,6 +697,10 @@ mount/settings**. Restart alone does not load a new image. With Compose, edit th
 image tag, then `docker compose pull` and `docker compose up -d` from the same project.
 With Unraid use Check for Updates → Update, retaining appdata. To pin or roll back,
 choose a previously verified exact version/digest in Repository and Apply.
+
+Version 2.1.0 moves Fill to the Input header’s **More actions** menu and adds
+per-wallpaper crop controls. Keep the same mounts and preferences when upgrading
+or rolling back to `:2.0.0`.
 
 Version 2.0.0 adds [Fill missing wallpapers](#fill-missing-wallpapers). Existing
 mounts and preferences work unchanged. If you track `:1`, switch to `:2` to
@@ -752,7 +763,7 @@ docker cp ./wallslice-backup/. shin-wallslice:/data/
 # Restore ownership on this dedicated volume before starting:
 docker run --rm --user 0 \
   --mount type=volume,src=shin-wallslice-data,dst=/data \
-  ghcr.io/jmdarling/shin-wallslice:2.0.0 true
+  ghcr.io/jmdarling/shin-wallslice:2.1.0 true
 docker start shin-wallslice
 ```
 

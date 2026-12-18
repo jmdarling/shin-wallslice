@@ -1,3 +1,5 @@
+import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
+import { anchoredCrop, cropMethods, cropMethodStyles } from './crop-method.js';
 import './fill-view.js';
 import { ActivityDock, activityStyles } from './activity-dock.js';
 import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
@@ -8,7 +10,6 @@ import '@awesome.me/webawesome/dist/components/icon/icon.js';
 import aiSparkles from './assets/ai-sparkles.svg';
 import exampleWallpaper from './assets/dusk-ridges.svg';
 import type {
-  Anchor,
   Crop,
   Device,
   Job,
@@ -438,26 +439,7 @@ export class ShinApp extends LitElement {
     if (this.prefs.method === 'ai' && this.detection.state === 'succeeded')
       return { ...this.detection.crops[d.id]! };
     if (this.prefs.method !== 'anchor') return { ...j.smart[d.id]! };
-    const c = j.smart[d.id]!;
-    return {
-      ...c,
-      left: Math.round(
-        (j.width - c.width) *
-          (this.prefs.anchor.includes('left')
-            ? 0
-            : this.prefs.anchor.includes('right')
-              ? 1
-              : 0.5),
-      ),
-      top: Math.round(
-        (j.height - c.height) *
-          (this.prefs.anchor.includes('top')
-            ? 0
-            : this.prefs.anchor.includes('bottom')
-              ? 1
-              : 0.5),
-      ),
-    };
+    return anchoredCrop(j.smart[d.id]!, j.width, j.height, this.prefs.anchor);
   }
   private resetAll() {
     this.manuallyPositioned.clear();
@@ -1018,6 +1000,7 @@ export class ShinApp extends LitElement {
   }
   static styles = [
     activityStyles,
+    cropMethodStyles,
     css`
       :host {
         display: block;
@@ -1032,6 +1015,20 @@ export class ShinApp extends LitElement {
         align-items: center;
         gap: 2rem;
         border-bottom: 1px solid var(--app-header-border);
+      }
+      button[slot='trigger'] {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        background: transparent;
+        border: 0;
+        border-radius: 4px;
+        color: inherit;
+        cursor: pointer;
+      }
+      button[slot='trigger']:is(:hover, [aria-expanded='true']) {
+        background: var(--app-selected);
       }
       header strong {
         font-size: 1.3rem;
@@ -1094,11 +1091,6 @@ export class ShinApp extends LitElement {
         color: var(--app-muted);
       }
       .intro {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        flex-wrap: wrap;
         margin-bottom: 2rem;
       }
       .input-layout {
@@ -1281,129 +1273,6 @@ export class ShinApp extends LitElement {
         width: 18px;
         height: 18px;
         margin: 0;
-      }
-      .crop-method {
-        display: grid;
-        gap: 1rem;
-      }
-      .smart-choices {
-        display: grid;
-        gap: 0.5rem;
-      }
-      .crop-choice {
-        position: relative;
-        display: grid;
-        place-items: center;
-        width: 44px;
-        height: 44px;
-        border: 1px solid transparent;
-        border-radius: 4px;
-        cursor: pointer;
-        color: var(--app-text);
-      }
-      .crop-choice input {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        margin: 0;
-        opacity: 0;
-        cursor: pointer;
-      }
-      .crop-choice:has(:checked) {
-        background: var(--app-selected);
-        border-color: var(--app-accent);
-        box-shadow: inset 0 0 0 1px var(--app-accent);
-      }
-      .crop-choice:has(:checked)::after {
-        content: '✓';
-        position: absolute;
-        right: 7px;
-        bottom: 6px;
-        font-size: 0.875rem;
-        font-weight: 700;
-        line-height: 1;
-        pointer-events: none;
-      }
-      .crop-choice:has(:focus-visible) {
-        outline: 3px solid var(--app-focus);
-        outline-offset: 3px;
-        z-index: 1;
-      }
-      .crop-choice:hover {
-        background: var(--app-selected);
-      }
-      .smart-choice {
-        width: 100%;
-        min-height: 48px;
-        height: auto;
-        padding: 0.75rem 2rem 0.75rem 0.75rem;
-        display: flex;
-        gap: 0.75rem;
-        border-color: var(--app-control-border);
-        background: var(--app-control);
-        font-size: 0.875rem;
-      }
-      .smart-choice wa-icon {
-        font-size: 1.25rem;
-        color: var(--app-accent);
-      }
-      .smart-label small {
-        font: inherit;
-      }
-      .anchors {
-        display: grid;
-        grid-template: repeat(3, 44px) / repeat(3, 44px);
-        width: max-content;
-        border: 1px solid var(--app-control-border);
-        background: var(--app-control);
-        border-radius: 4px;
-      }
-      .top-left {
-        grid-area: 1 / 1;
-      }
-      .top-right {
-        grid-area: 1 / 3;
-      }
-      .center {
-        grid-area: 2 / 2;
-      }
-      .bottom-left {
-        grid-area: 3 / 1;
-      }
-      .bottom-right {
-        grid-area: 3 / 3;
-      }
-      .anchor-mark {
-        width: 13px;
-        height: 13px;
-        border: 2px solid currentColor;
-        pointer-events: none;
-      }
-      .top-left .anchor-mark {
-        border-width: 2px 0 0 2px;
-      }
-      .top-right .anchor-mark {
-        border-width: 2px 2px 0 0;
-      }
-      .bottom-left .anchor-mark {
-        border-width: 0 0 2px 2px;
-      }
-      .bottom-right .anchor-mark {
-        border-width: 0 2px 2px 0;
-      }
-      .center .anchor-mark {
-        border-radius: 50%;
-      }
-      .sr-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
       }
       input[type='range'] {
         width: 100%;
@@ -1619,28 +1488,51 @@ export class ShinApp extends LitElement {
           ${(['input', 'processing', 'download'] as const).map((stage, index) => html`<span class="step" aria-current=${this.page === stage ? 'step' : nothing}><b aria-hidden="true">${index + 1}</b>${stage[0]!.toUpperCase() + stage.slice(1)}</span>`)}
         </nav>
         ${this.page !== 'input' ? html`<wa-button appearance="outlined" size="s" ?disabled=${!!this.busy} @click=${() => this.startOver()}>Start over</wa-button>` : nothing}
+        ${
+          this.page === 'input' && this.serverSavingEnabled
+            ? html` <wa-dropdown
+                placement="bottom-end"
+                @wa-after-hide=${(event: Event) => {
+                  // Escape during the opening animation can leave focus on the hidden item.
+                  const menu = event.currentTarget as HTMLElement;
+                  if (
+                    document.activeElement === document.body ||
+                    menu.querySelector('wa-dropdown-item:focus-within')
+                  )
+                    menu.querySelector('button')?.focus();
+                }}
+                @wa-select=${() => {
+                  if (!this.busy) this.page = 'fill';
+                }}
+              >
+                <button
+                  slot="trigger"
+                  aria-label="More actions"
+                  ?disabled=${!!this.busy}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                  >
+                    <circle cx="10" cy="4" r="1.8" />
+                    <circle cx="10" cy="10" r="1.8" />
+                    <circle cx="10" cy="16" r="1.8" />
+                  </svg>
+                </button>
+                <wa-dropdown-item ?disabled=${!!this.busy}
+                  >Fill missing wallpapers</wa-dropdown-item
+                >
+              </wa-dropdown>`
+            : nothing
+        }
       </header>
       <main class=${this.page === 'input' ? 'input' : ''}>
         ${
           this.page === 'input'
-            ? html`<div class="intro">
-                  <h1>One wallpaper.<br />Every device.</h1>
-                  ${
-                    this.serverSavingEnabled
-                      ? html`<div>
-                          <wa-button
-                            appearance="outlined"
-                            ?disabled=${!!this.busy}
-                            @click=${() => {
-                              this.page = 'fill';
-                            }}
-                            >Fill missing wallpapers</wa-button
-                          >
-                          <p>Use originals and crops saved on this server.</p>
-                        </div>`
-                      : nothing
-                  }
-                </div>
+            ? html`<h1 class="intro">One wallpaper.<br />Every device.</h1>
                 <div class="input-layout">
                   <div
                     class="drop"
@@ -1690,77 +1582,26 @@ export class ShinApp extends LitElement {
                     ${this.deviceChoices()}
                     <fieldset>
                       <legend>Crop method</legend>
-                      <div class="crop-method">
-                        <div class="smart-choices">
-                          ${(['ai', 'entropy'] as const)
-                            .filter(
-                              (method) => method !== 'ai' || this.aiEnabled,
-                            )
-                            .map(
-                              (method) =>
-                                html` <label class="crop-choice smart-choice">
-                                  <input
-                                    type="radio"
-                                    name="method"
-                                    aria-label=${`Smart (${method === 'ai' ? 'AI' : 'entropy'})`}
-                                    .checked=${this.prefs.method === method}
-                                    @change=${() => {
-                                      this.prefs = { ...this.prefs, method };
-                                      this.save();
-                                      this.resetAll();
-                                    }}
-                                  />
-                                  <wa-icon
-                                    src=${aiSparkles}
-                                    aria-hidden="true"
-                                  ></wa-icon>
-                                  <span class="smart-label"
-                                    >Smart
-                                    <small
-                                      >(${method === 'ai' ? 'AI' : 'entropy'})</small
-                                    ></span
-                                  >
-                                </label>`,
-                            )}
-                        </div>
-
-                        <div class="anchors">
-                          ${(
-                            [
-                              'top-left',
-                              'top-right',
-                              'center',
-                              'bottom-left',
-                              'bottom-right',
-                            ] as Anchor[]
-                          ).map(
-                            (a) =>
-                              html`<label class="crop-choice ${a}">
-                                <input
-                                  type="radio"
-                                  name="method"
-                                  aria-label=${a.replace('-', ' ')}
-                                  .checked=${this.prefs.method === 'anchor' && this.prefs.anchor === a}
-                                  @change=${() => {
-                                    this.prefs = {
-                                      ...this.prefs,
-                                      method: 'anchor',
-                                      anchor: a,
-                                    };
-                                    this.save();
-                                    this.resetAll();
-                                  }}
-                                /><span
-                                  class="anchor-mark"
-                                  aria-hidden="true"
-                                ></span>
-                                <span class="sr-only"
-                                  >${a.replace('-', ' ')}</span
-                                ></label
-                              >`,
-                          )}
-                        </div>
-                      </div>
+                      ${cropMethods(
+                        this.prefs.method === 'anchor'
+                          ? this.prefs.anchor
+                          : this.prefs.method === 'ai'
+                            ? 'ai'
+                            : 'entropy',
+                        (choice) => {
+                          this.prefs =
+                            choice === 'ai' || choice === 'entropy'
+                              ? { ...this.prefs, method: choice }
+                              : {
+                                  ...this.prefs,
+                                  method: 'anchor',
+                                  anchor: choice,
+                                };
+                          this.save();
+                          this.resetAll();
+                        },
+                        this.aiEnabled,
+                      )}
                       ${this.prefs.method === 'ai' && this.detection.state === 'no-subject' ? html`<p class="meta" role="note">No clear subject. Using entropy crops.</p>` : nothing}
                     </fieldset>
                     <fieldset>

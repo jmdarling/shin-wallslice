@@ -1,14 +1,21 @@
 # Documentation images
 
-## v2.0.0 server collection review
+## v2.1.0 menu and framing controls
 
 Captured the built app in Chromium at 1440 × 1000 in light and dark modes.
 [input-light.png](input-light.png) and [input-dark.png](input-dark.png) show
-the optional server entry. [fill-light.png](fill-light.png) and
+the open **More actions** menu with server output enabled. [fill-adjust.png](fill-adjust.png)
+shows Solar Drift with the top-right anchor selected before manual adjustment.
+Use the collection below with AI disabled and select the 14-inch PROLED XDR
+MacBook Pro. Open Solar Drift from Ready in light mode.
+
+## v2.0.0 server collection review
+
+[fill-light.png](fill-light.png) and
 [fill-dark.png](fill-dark.png) show the [MacBook example](../../README.md#example-for-a-3024--1986-macbook-pro)
 with folder organization on, AI disabled and a separate output root containing
-Dusk Ridges and three synthetic landscapes. [fill-adjust.png](fill-adjust.png)
-shows Solar Drift before dragging. [fill-mobile.png](fill-mobile.png) shows
+Dusk Ridges and three synthetic landscapes.
+[fill-mobile.png](fill-mobile.png) shows
 Last Light selected at 360 × 780 in dark mode. All previews came from a real
 scan. Capturing these views requires no save.
 

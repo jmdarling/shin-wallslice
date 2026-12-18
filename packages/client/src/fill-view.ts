@@ -1,3 +1,9 @@
+import {
+  anchoredCrop,
+  cropMethods,
+  cropMethodStyles,
+  type LocalMethod,
+} from './crop-method.js';
 import { LitElement, html, css, nothing } from 'lit';
 import { ActivityDock, activityStyles } from './activity-dock.js';
 import type {
@@ -12,7 +18,8 @@ import './crop-editor.js';
 import '@awesome.me/webawesome/dist/components/button/button.js';
 import '@awesome.me/webawesome/dist/components/spinner/spinner.js';
 
-type Row = FillItem & { index: number; selected: boolean };
+type Framing = { method: LocalMethod; crop: Crop };
+type Row = FillItem & { framing?: Framing; index: number; selected: boolean };
 const labels = {
   ready: 'Ready',
   enlarge: 'Needs enlargement',
@@ -53,7 +60,7 @@ export class FillView extends LitElement {
   private busy = '';
   private rows: Row[] | undefined;
   private scanId = '';
-  private editing: undefined | { row: Row; crop: Crop };
+  private editing: undefined | ({ row: Row } & Framing);
   private dock = new ActivityDock(this);
   private get device() {
     return this.devices.find((d) => d.id === this.target);
@@ -122,7 +129,7 @@ export class FillView extends LitElement {
           detail: this.busy + ' · ' + row.name,
         });
         const image = row.image!;
-        const { left, top } = image.crop;
+        const { left, top } = row.framing?.crop ?? image.crop;
         let result: FillResult;
         try {
           result = await post<FillResult>(
@@ -175,13 +182,27 @@ export class FillView extends LitElement {
     }
   }
   private async edit(row: Row) {
-    this.editing = { row, crop: { ...row.image!.crop } };
+    this.editing = {
+      row,
+      method: row.framing?.method ?? 'entropy',
+      crop: row.framing?.crop ?? row.image!.crop,
+    };
     await this.updateComplete;
     this.shadowRoot!.querySelector('dialog')!.showModal();
   }
+  private resetPosition(method: LocalMethod) {
+    const { row } = this.editing!;
+    const { crop, width, height } = row.image!;
+    this.editing = {
+      row,
+      method,
+      crop:
+        method === 'entropy' ? crop : anchoredCrop(crop, width, height, method),
+    };
+  }
   private editor() {
     if (!this.editing) return nothing;
-    const { row, crop } = this.editing,
+    const { row, crop, method } = this.editing,
       image = row.image!;
     return html`<dialog
       aria-labelledby="edit-title"
@@ -191,18 +212,33 @@ export class FillView extends LitElement {
     >
       <h2 id="edit-title">${row.name}</h2>
       <p>${image.source} · ${image.width} × ${image.height} px</p>
-      <crop-editor
-        style=${'max-width:' + (55 * image.width) / image.height + 'dvh'}
-        .source=${image.preview}
-        .imageWidth=${image.width}
-        .imageHeight=${image.height}
-        .crop=${crop}
-        .label=${row.name}
-        @crop-change=${(e: CustomEvent<Crop>) => {
-          this.editing!.crop = e.detail;
-        }}
-      ></crop-editor>
-      <p>Drag or use arrow keys. Hold Shift to move 10 pixels.</p>
+      <div class="framing">
+        <div>
+          <crop-editor
+            style=${'max-width:' + (55 * image.width) / image.height + 'dvh'}
+            .source=${image.preview}
+            .imageWidth=${image.width}
+            .imageHeight=${image.height}
+            .crop=${crop}
+            .label=${row.name}
+            @crop-change=${(e: CustomEvent<Crop>) => {
+              this.editing!.crop = e.detail;
+            }}
+          ></crop-editor>
+          <p>Drag or use arrow keys. Hold Shift to move 10 pixels.</p>
+        </div>
+        <div class="controls" role="group" aria-label="Crop method">
+          ${cropMethods(method, (choice) => {
+            if (choice !== 'ai') this.resetPosition(choice);
+          })}
+          <wa-button
+            size="s"
+            appearance="outlined"
+            @click=${() => this.resetPosition(method)}
+            >Reset position</wa-button
+          >
+        </div>
+      </div>
       <div class="row">
         <wa-button
           appearance="outlined"
@@ -212,7 +248,7 @@ export class FillView extends LitElement {
         <wa-button
           variant="brand"
           @click=${() => {
-            image.crop = this.editing!.crop;
+            row.framing = { method, crop: this.editing!.crop };
             this.shadowRoot!.querySelector('dialog')!.close();
             this.requestUpdate();
           }}
@@ -227,7 +263,8 @@ export class FillView extends LitElement {
       editable = row.group === 'ready' || row.group === 'enlarge';
     let preview: ReturnType<typeof html> | typeof nothing = nothing;
     if (image) {
-      const { crop, width, height } = image;
+      const { width, height } = image;
+      const crop = row.framing?.crop ?? image.crop;
       const x = (crop.left / (width - crop.width || 1)) * 100,
         y = (crop.top / (height - crop.height || 1)) * 100;
       const img = html`<img
@@ -412,6 +449,7 @@ export class FillView extends LitElement {
   }
   static styles = [
     activityStyles,
+    cropMethodStyles,
     css`
       :host {
         display: flex;
@@ -442,11 +480,13 @@ export class FillView extends LitElement {
         line-height: 1.2;
       }
       p,
-      small {
+      article small,
+      footer small {
         color: var(--app-muted);
         margin: 0.35rem 0;
       }
-      small,
+      article small,
+      footer small,
       strong {
         display: block;
         font-size: 0.875rem;
@@ -521,7 +561,8 @@ export class FillView extends LitElement {
         outline: 3px solid var(--app-focus);
         outline-offset: 3px;
       }
-      label {
+      article > label,
+      label[for='device'] {
         display: flex;
         gap: 0.55rem;
         align-items: center;
@@ -560,7 +601,7 @@ export class FillView extends LitElement {
         border: none;
         border-radius: 12px;
         padding: 1.5rem;
-        width: min(740px, 94vw);
+        width: min(960px, 94vw);
       }
       dialog::backdrop {
         background: #100d20aa;
@@ -568,8 +609,54 @@ export class FillView extends LitElement {
       h2 {
         margin: 0;
       }
+      .framing {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 12rem;
+        gap: 1.5rem;
+        align-items: center;
+        margin: 1.25rem 0;
+      }
+      .controls {
+        display: grid;
+        gap: 1rem;
+      }
+      .anchors {
+        justify-self: center;
+      }
+      .framing p {
+        font-size: 0.875rem;
+      }
       crop-editor {
-        margin: 1rem auto;
+        margin: auto;
+      }
+      @media (max-width: 700px) {
+        dialog {
+          padding: 1rem;
+        }
+        .framing {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0.75rem;
+          margin: 1rem 0;
+        }
+        .controls {
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 0.5rem;
+        }
+        .controls .crop-method {
+          display: contents;
+        }
+        .anchors {
+          grid-column: 2;
+          grid-row: 1/3;
+        }
+        .smart-choice {
+          padding: 0.5rem 1.25rem 0.5rem 0.5rem;
+          gap: 0.25rem;
+        }
+        .smart-choice wa-icon {
+          display: none;
+        }
       }
       @media (max-width: 600px) {
         header {

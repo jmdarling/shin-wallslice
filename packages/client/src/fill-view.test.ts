@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import './shin-app.js';
+import { ShinApp } from './shin-app.js';
 import './style.css';
 import '@awesome.me/webawesome/dist/styles/webawesome.css';
 import devices from '../../server/src/devices.json';
@@ -62,11 +62,14 @@ function setup(groups: FillGroup[], enabled = true) {
     throw new Error('Unexpected request ' + path);
   });
   vi.stubGlobal('fetch', requests);
-  document.body.append(document.createElement('shin-app'));
-  return { saved, requests };
+  const app = new ShinApp();
+  document.body.append(app);
+  return { app, saved, requests };
 }
+const radio = (name: string) => page.getByRole('radio', { name, exact: true });
 async function scan() {
-  await button('Fill missing wallpapers').click();
+  await button('More actions').click();
+  await page.getByRole('menuitem', { name: 'Fill missing wallpapers' }).click();
   await page.getByRole('combobox').selectOptions(target);
   await button('Scan saved wallpapers').click();
 }
@@ -77,12 +80,21 @@ for (const width of [360, 1440]) {
       await page.viewport(width, 800);
       if (width === 360) document.documentElement.classList.add('wa-dark');
       const { requests, saved } = setup(['ready', 'enlarge', 'saved']);
+      await button('More actions').click();
+      await expect.element(page.getByRole('menuitem')).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      await expect
+        .poll(() => button('More actions').element().matches(':focus'))
+        .toBe(true);
       await scan();
       await expect.element(button('Save 1 to server')).toBeEnabled();
       await button('Clear ready selection').click();
       await expect.element(button('Save 0 to server')).toBeDisabled();
       await button('Select all ready').click();
       await button('Adjust Photo 0').click();
+      await expect.element(radio('Smart (entropy)')).toBeChecked();
+      expect(page.getByRole('radio').all()).toHaveLength(6);
+      await radio('top left').click();
       await page
         .getByRole('button', { name: /Move Photo/ })
         .element()
@@ -90,21 +102,35 @@ for (const width of [360, 1440]) {
       await userEvent.keyboard('{ArrowRight}');
       await button('Cancel').click();
       await button('Adjust Photo 0').click();
-      await page
-        .getByRole('button', { name: /Move Photo/ })
-        .element()
-        .focus();
+      await expect.element(radio('Smart (entropy)')).toBeChecked();
+      await radio('bottom right').click();
+      const move = page.getByRole('button', { name: /Move Photo/ });
+      move.element().focus();
+      await userEvent.keyboard('{ArrowLeft}');
+      await button('Reset position').click();
+      move.element().focus();
       await userEvent.keyboard('{ArrowLeft}');
       await button('Apply framing').click();
       await button('Needs enlargement (1)').click();
       await expect.element(page.getByText('Enlarge by 1.1%')).toBeVisible();
+      await button('Adjust Photo 1').click();
+      await radio('center').click();
+      await radio('Smart (entropy)').click();
+      await button('Apply framing').click();
+      await expect.element(button('Save 1 to server')).toBeEnabled();
       await page.getByRole('checkbox', { name: 'Photo 1' }).click();
+      await button('Ready (1)').click();
+      await button('Adjust Photo 0').click();
+      await expect.element(radio('bottom right')).toBeChecked();
+      await radio('center').click();
+      await userEvent.keyboard('{Escape}');
+      await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
       await button('Already saved (1)').click();
       expect(page.getByRole('checkbox').all()).toHaveLength(0);
       await button('Save 2 to server').click();
       await expect.element(button('Blocked (1)')).toBeVisible();
       expect(saved).toEqual([
-        { left: 199, top: 0, folders: true },
+        { left: 550, top: 0, folders: true },
         { left: 200, top: 0, folders: true },
       ]);
       expect(document.documentElement.scrollWidth).toBe(width);
@@ -115,7 +141,7 @@ for (const width of [360, 1440]) {
       await button('Rescan').click();
       await expect.element(button('Save 1 to server')).toBeEnabled();
       await button('Back to Input').click();
-      await expect.element(button('Fill missing wallpapers')).toBeVisible();
+      await expect.element(button('More actions')).toBeVisible();
       expect(
         requests.mock.calls.every(
           ([path]) =>
@@ -128,12 +154,31 @@ for (const width of [360, 1440]) {
     15000,
   );
 }
+test('the keyboard menu respects upload activity and preserves Input preferences', async () => {
+  const { app } = setup([]);
+  const trigger = button('More actions');
+  await expect.element(trigger).toBeEnabled();
+  const before = structuredClone(app.prefs);
+  app.busy = 'Uploading';
+  await expect.element(trigger).toBeDisabled();
+  app.busy = '';
+  await expect.element(trigger).toBeEnabled();
+  trigger.element().focus();
+  await userEvent.keyboard('{Enter}');
+  await expect
+    .poll(() => page.getByRole('menuitem').element().matches(':focus-within'))
+    .toBe(true);
+  await userEvent.keyboard('{Enter}');
+  await page.getByRole('combobox').selectOptions(target);
+  await button('Back to Input').click();
+  expect(app.prefs).toEqual(before);
+});
 test('only offers fill when configured', async () => {
   setup([], false);
   await expect
     .element(page.getByText('Drop or paste your wallpaper here'))
     .toBeVisible();
-  expect(button('Fill missing wallpapers').all()).toHaveLength(0);
+  expect(button('More actions').all()).toHaveLength(0);
 });
 test('opens enlargement when no sharp fit is missing', async () => {
   setup(['saved', 'enlarge']);

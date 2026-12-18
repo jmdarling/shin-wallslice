@@ -5,6 +5,7 @@ export default defineConfig({
     include: [
       'lit/directives/repeat.js',
       '@awesome.me/webawesome/dist/components/button/button.js',
+      '@awesome.me/webawesome/dist/components/dropdown/dropdown.js',
       '@awesome.me/webawesome/dist/components/spinner/spinner.js',
       '@awesome.me/webawesome/dist/components/icon/icon.js',
     ],

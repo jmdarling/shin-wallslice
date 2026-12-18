@@ -67,3 +67,26 @@ export interface OledAnalysis {
   evaluated: { cutoff: number; acceptable: boolean }[];
   message?: string;
 }
+
+export type FillGroup = 'ready' | 'enlarge' | 'saved' | 'blocked';
+export interface FillScan {
+  id: string;
+  count: number;
+}
+export interface FillItem {
+  name: string;
+  group: FillGroup;
+  notes: string[];
+  image?: {
+    source: string;
+    width: number;
+    height: number;
+    preview: string;
+    crop: Crop;
+    scale: number;
+  };
+}
+export interface FillResult {
+  state: 'saved' | 'skipped' | 'failed';
+  message: string;
+}

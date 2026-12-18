@@ -29,13 +29,14 @@ export function anchorCrop(
   return crop;
 }
 export async function smartCrop(
-  source: string,
+  source: string | Buffer,
   width: number,
   height: number,
   device: Device,
 ): Promise<Crop> {
   const crop = cropSize(width, height, device);
   const { info } = await sharp(source)
+    .autoOrient()
     .resize(crop.width, crop.height, {
       fit: 'cover',
       position: sharp.strategy.entropy,

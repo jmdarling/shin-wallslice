@@ -109,6 +109,15 @@ or replacing the container. Back up output folders separately if outside appdata
 removing appdata also removes outputs stored inside it. Temporary cleanup and
 Start over do not delete saved wallpapers or originals. See the [usage guide](../README.md#save-wallpapers-to-your-server).
 
+For [Fill missing wallpapers](../README.md#fill-missing-wallpapers), use the
+v2.0.0 image or later. Map the existing
+export root, including `originals/` and device folders, to the configured
+container path. UID/GID 1000 needs permission to list and traverse directories,
+read the existing images and create files in destination folders. Save a first
+wallpaper if the directory does not exist. On Input select **Fill missing
+wallpapers**, choose a device and scan. Review the proposed crops before saving.
+Existing targets in either layout stay untouched.
+
 ## Operate, update, and roll back
 
 Use the container menu for logs and restart; health normally becomes `healthy`
@@ -120,13 +129,15 @@ docker inspect --format '{{.State.Health.Status}}' shin-wallslice
 docker logs --tail 50 shin-wallslice
 ```
 
-The supplied repository tracks major alias `:1`. **Check for Updates**, then
+The supplied repository tracks major alias `:2`. Existing installs on `:1` can
+upgrade by changing **Repository** to `ghcr.io/jmdarling/shin-wallslice:2` and
+choosing **Apply** with the same mappings. **Check for Updates**, then
 **Update**, replaces the container using the saved mappings. Publication makes an
 update available; it never installs an update on your server automatically.
 Restart alone does not load a new image. Preserve appdata during replacement.
 
 For pinning or rollback, edit **Repository** to
-`ghcr.io/jmdarling/shin-wallslice:1.0.0` (or another verified exact release), Apply,
+`ghcr.io/jmdarling/shin-wallslice:1.8.1` (or another verified exact release), Apply,
 and retain the same `/data` mapping. Download active work and back up
 `preferences.json` plus private configuration first. Restore backups while stopped.
 When rolling back below 1.2.0, remove `outputDirectory` from JSON and
@@ -144,7 +155,7 @@ changes on **real Unraid 7.2.3**, using a dedicated appdata directory, and recor
 
 - Import template, select it, Apply with normal port/path choices; no permission repair.
 - Record Unraid version, CPU architecture, date, and
-  `docker inspect --format '{{json .RepoDigests}}' ghcr.io/jmdarling/shin-wallslice:1`.
+  `docker inspect --format '{{json .RepoDigests}}' ghcr.io/jmdarling/shin-wallslice:2`.
 - Open WebUI; health is healthy; verify non-root Node with
   `docker exec shin-wallslice sh -c 'sed -n "/^Uid:/p" /proc/1/status'` (1000).
 - Upload a still PNG/JPEG/WebP, adjust framing, render, download a PNG and ZIP.

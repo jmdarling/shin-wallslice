@@ -1,5 +1,17 @@
 # Documentation images
 
+## v2.0.0 server collection review
+
+Captured the built app in Chromium at 1440 × 1000 in light and dark modes.
+[input-light.png](input-light.png) and [input-dark.png](input-dark.png) show
+the optional server entry. [fill-light.png](fill-light.png) and
+[fill-dark.png](fill-dark.png) show the [MacBook example](../../README.md#example-for-a-3024--1986-macbook-pro)
+with folder organization on, AI disabled and a separate output root containing
+Dusk Ridges and three synthetic landscapes. [fill-adjust.png](fill-adjust.png)
+shows Solar Drift before dragging. [fill-mobile.png](fill-mobile.png) shows
+Last Light selected at 360 × 780 in dark mode. All previews came from a real
+scan. Capturing these views requires no save.
+
 ## v1.8.0 device names
 
 The light and dark workflow screenshots and OLEDify progress example show the

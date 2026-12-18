@@ -32,6 +32,7 @@ shin-wallslice runs on your own server in a single container. Cropping and expor
   - [Local Node.js](#local-nodejs)
 - [Your first wallpaper](#your-first-wallpaper)
 - [Devices and output sizes](#devices-and-output-sizes)
+- [Fill missing wallpapers](#fill-missing-wallpapers)
 - [Configuration](#configuration)
 - [Optional AI](#optional-ai)
 - [Memory, storage, and limits](#memory-storage-and-limits)
@@ -47,10 +48,10 @@ shin-wallslice runs on your own server in a single container. Cropping and expor
 **Unraid:** [import the supplied template and Apply](docs/unraid.md). Community
 Applications listing is pending. No source checkout or build is needed.
 
-**Install version 1.8.1** for Linux amd64 and arm64. The
+**Install version 2.0.0** for Linux amd64 and arm64. The
 commands below install it without registry login. See the
-[release](https://github.com/jmdarling/shin-wallslice/releases/tag/v1.8.1) and
-[1.8.1 changes](docs/maintainers/v1.8.1-release-notes.md). The release records the
+[release](https://github.com/jmdarling/shin-wallslice/releases/tag/v2.0.0) and
+[2.0.0 changes](docs/maintainers/v2.0.0-release-notes.md). The release records the
 exact digest, native runtime checks, SBOM/provenance, and vulnerability reports.
 
 Allow **4 GiB application RAM** and **4 GiB free writable temporary disk**. One
@@ -73,7 +74,7 @@ docker run -d \
   --memory=4g \
   -p 8080:3000 \
   --mount type=volume,src=shin-wallslice-data,dst=/data \
-  ghcr.io/jmdarling/shin-wallslice:1.8.1
+  ghcr.io/jmdarling/shin-wallslice:2.0.0
 ```
 
 Open [http://localhost:8080](http://localhost:8080), or
@@ -100,7 +101,7 @@ is needed. Its contents are:
 ```yaml
 services:
   wallslice:
-    image: ghcr.io/jmdarling/shin-wallslice:1.8.1
+    image: ghcr.io/jmdarling/shin-wallslice:2.0.0
     container_name: shin-wallslice
     restart: unless-stopped
     mem_limit: 4g
@@ -350,8 +351,7 @@ For Compose, uncomment the optional output environment setting in
 uncomment its `/data/output` bind mapping and prepare that folder as above. Keep
 the existing `/data` mount for preferences. Container paths such as `/data/output`
 are seen by Node inside the container; `/srv/shin-wallslice-output` is a host path
-and belongs only on the host side of the mapping. UID/GID 1000 needs write and
-traverse permission. The initializer does not recursively change output ownership.
+and belongs only on the host side of the mapping. UID/GID 1000 needs read and traverse access to the collection and write access to the output folders. The initializer does not recursively change output ownership.
 [Unraid setup](docs/unraid.md#optional-server-output) covers equivalent mappings.
 
 For local Node.js, use `SHIN_WALLSLICE_OUTPUT_DIRECTORY=./output pnpm dev` (or
@@ -383,6 +383,47 @@ available. Saved wallpapers and originals survive job expiry, Start over, restar
 replacement with their output mount retained. Later saves preserve unrelated
 files and outputs for unselected devices. Back up and remove saved outputs
 explicitly; temporary cleanup never manages this directory.
+
+## Fill missing wallpapers
+
+Getting a new screen? Reuse the collection you already saved. This feature requires
+v2.0.0 or later. Use the
+[local build or Docker instructions](#save-wallpapers-to-your-server) with
+`outputDirectory` pointing at your existing export root. For a new installation,
+save a wallpaper first to create the directory. Files on your computer need to
+be copied into that directory in their exported layout before they can be found.
+
+1. On Input, open **Fill missing wallpapers**. Choose one device and **Scan saved wallpapers**. Your normal upload selections stay unchanged.
+2. Review **Ready**. These are preselected and fit without enlargement. Open a preview to move the frame by dragging or using arrow keys (Shift moves ten pixels). Choose **Apply framing** or **Cancel**. Use the checkbox to include or exclude a wallpaper.
+3. Check **Needs enlargement** for any softer crops you want to include individually. Selections carry across groups. **Already saved** is read-only. **Blocked** appears when a name needs attention on disk.
+4. Check the count and relative path, then choose **Save N to server**. The saved **Organize into device folders** preference from Download determines the layout. Keep this page open while saving. Expand the dock for progress, filenames and failures. **Rescan** starts a fresh review.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/fill-dark.png">
+  <img alt="Two preselected MacBook previews, one optional enlargement and one existing wallpaper" src="docs/images/fill-light.png" width="1440">
+</picture>
+
+[Adjust framing](docs/images/fill-adjust.png) · [Review enlargement on mobile](docs/images/fill-mobile.png)
+
+### Example for a 3024 × 1986 MacBook Pro
+
+A scan matches the exact exported wallpaper name across both layouts, including
+internal dots and hyphens. It uses the largest matching frame after orientation.
+A fitting original wins, followed by the device crop retaining the most pixels.
+If nothing fits, the least enlargement wins, preferring an original on a tie.
+
+| Files relative to the output root                                   | Result for the 14-inch PROLED XDR preset        |
+| ------------------------------------------------------------------- | ----------------------------------------------- |
+| `originals/Dusk Ridges.png` and `Dusk Ridges-iphone-18-pro-max.png` | Ready once, from the 4800 × 3200 original       |
+| `generic-16x9-4k/Solar Drift.png`                                   | Ready from 3840 × 2160                          |
+| `Last Light-14-inch-nov-2024-macbook-pro.png`                       | 3024 × 1964 needs about 1.1% enlargement        |
+| `Eclipse-14-inch-macbook-pro-proled-xdr.png`                        | Already saved, even with device folders enabled |
+
+With device folders enabled, **Save 2 to server** creates only
+`14-inch-macbook-pro-proled-xdr/Dusk Ridges.png` and
+`14-inch-macbook-pro-proled-xdr/Solar Drift.png`. Both are 3024 × 1986.
+A new scan shows three saved and only Last Light left to decide on.
+This operation never replaces files or writes originals.
 
 ## Configuration
 
@@ -428,7 +469,7 @@ docker run -d \
   -p 8080:3000 \
   --mount type=volume,src=shin-wallslice-data,dst=/data \
   --mount type=bind,src="$(pwd)/config/local.json",dst=/config/config.json,readonly \
-  ghcr.io/jmdarling/shin-wallslice:1.8.1
+  ghcr.io/jmdarling/shin-wallslice:2.0.0
 ```
 
 Use the absolute path to your private JSON file in the mount source. The file must exist and be readable by UID 1000; its parent directories must be traversable by that user. Protect files containing tokens from other users while granting that read access. The application does not need write access to `/config`. Do not place private files elsewhere in the build context and assume they will be ignored.
@@ -514,7 +555,7 @@ docker run -d \
   -e SHIN_WALLSLICE_HOST=0.0.0.0 \
   -e SHIN_WALLSLICE_PORT=3456 \
   -e SHIN_WALLSLICE_AI_ENABLED=false \
-  ghcr.io/jmdarling/shin-wallslice:1.8.1
+  ghcr.io/jmdarling/shin-wallslice:2.0.0
 ```
 
 This replaces the quick-start container, rather than running alongside it. The browser still uses port 8080. The built-in health check reads the effective configuration, including the overridden port.
@@ -603,6 +644,16 @@ Containers keep `/tmp/shin-wallslice` in their writable layer by default. For NA
 
 ## Persistence and privacy
 
+**Fill missing wallpapers** reads matching server files on demand. Anyone with
+access to the application can see their names and image previews and create
+missing outputs. Mount only a trusted wallpaper collection. Local Smart framing
+uses no AI calls, even with AI enabled. Existing color treatment stays in the
+source, including any baked-in OLEDify. No additional OLEDify is applied.
+Scans process one wallpaper at a time. The browser holds reduced previews and
+edits. The server keeps temporary review metadata subject to the job count and
+idle timeout. Reloading or changing devices starts a fresh review. Saved PNGs
+remain on disk.
+
 | Retained in `/data/preferences.json` (container)                                                                         | Temporary only                                                                                                                             |
 | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Device selections, global method/anchor, legacy OLEDify enable/threshold (superseded on upload), ZIP folder organization | Uploaded source, manual crop positions, edited name, previews, PNGs/ZIPs, AI suggestions/detection/OLEDify recommendations/representations |
@@ -620,16 +671,16 @@ The image defaults to non-root `node` with UID/GID 1000. The [Unraid template](d
 ### Update and roll back
 
 Back up preferences, private configuration, and any persistent output directories; download or save active outputs first.
-Examples pin `:1.8.1` for reproducibility. To upgrade, choose a newer verified exact
+Examples pin `:2.0.0` for reproducibility. To upgrade, choose a newer verified exact
 version from the release notes, replace the image tag in your run/Compose settings,
 and recreate using the same data volume, ports, and optional configuration.
-Alternatively `:1`, `:1.3`, or `:latest` track their stable release series.
+Alternatively `:2`, `:2.0`, or `:latest` track their stable release series.
 Publication makes images available; it never automatically updates your server.
 
 For Docker run:
 
 ```sh
-docker pull ghcr.io/jmdarling/shin-wallslice:1.8.1
+docker pull ghcr.io/jmdarling/shin-wallslice:2.0.0
 docker stop shin-wallslice
 docker rm shin-wallslice
 ```
@@ -639,6 +690,10 @@ mount/settings**. Restart alone does not load a new image. With Compose, edit th
 image tag, then `docker compose pull` and `docker compose up -d` from the same project.
 With Unraid use Check for Updates → Update, retaining appdata. To pin or roll back,
 choose a previously verified exact version/digest in Repository and Apply.
+
+Version 2.0.0 adds [Fill missing wallpapers](#fill-missing-wallpapers). Existing
+mounts and preferences work unchanged. If you track `:1`, switch to `:2` to
+upgrade. Roll back to `:1.8.1` with the same mounts to keep your saved files.
 
 Version 1.8.1 adds optional mise setup for contributors. No runtime changes are required.
 
@@ -697,7 +752,7 @@ docker cp ./wallslice-backup/. shin-wallslice:/data/
 # Restore ownership on this dedicated volume before starting:
 docker run --rm --user 0 \
   --mount type=volume,src=shin-wallslice-data,dst=/data \
-  ghcr.io/jmdarling/shin-wallslice:1.8.1 true
+  ghcr.io/jmdarling/shin-wallslice:2.0.0 true
 docker start shin-wallslice
 ```
 
@@ -710,6 +765,15 @@ Docker run: `docker stop shin-wallslice` then `docker rm shin-wallslice`. Compos
 These container commands retain persistent volumes/appdata. **Deleting data is a separate, irreversible step:** `docker volume rm shin-wallslice-data` deletes the run example's preferences and any output stored there, and `docker compose down --volumes` deletes Compose's data volume. Only remove dedicated Unraid/local data, private config, scratch, and source directories if you also want their contents deleted. Protect or securely remove old configuration backups containing secrets as appropriate.
 
 ## Troubleshooting
+
+**Missing wallpapers or blocked names.** Check that server output is enabled,
+the root exists, and the application can list and read its contents. Only
+recognized export paths are scanned. Check exact filename matches and separate
+different pictures sharing one name. Move duplicate originals, unsafe links
+or invalid targets aside after backing them up. Check image limits, free space
+and destination permissions. Expand the dock for skipped sources and failures.
+After changes, interruptions or expired reviews, **Rescan** to keep completed
+files and retry only the remaining gaps.
 
 Start with health and logs. In the examples below use port 8080 for containers and 3000 for local production (or your chosen host port):
 

@@ -1,6 +1,7 @@
 import { constants } from 'node:fs';
 import {
   open,
+  readdir,
   mkdir,
   lstat,
   realpath,
@@ -40,7 +41,19 @@ const explain = (error: unknown) => {
   return (error as Error).message;
 };
 
+type ReadOperation =
+  | { kind: 'list' }
+  | { kind: 'probe'; names: string[] }
+  | { kind: 'read'; name: string; limit: number };
+type DirectoryResult = {
+  device?: string;
+  inode?: string;
+  names?: string[];
+  contents?: Buffer;
+  exists?: boolean;
+};
 type DirectoryOperation =
+  | ReadOperation
   | { kind: 'mkdir'; name: string }
   | { kind: 'write'; name: string; contents: string; expected: string | null };
 
@@ -55,6 +68,12 @@ export async function directoryOperation(
   const directory = await lstat('.', { bigint: true });
   if (String(directory.dev) !== device || String(directory.ino) !== inode)
     throw new Error('Destination directory changed. Retry saving.');
+  if (
+    operation.kind === 'list' ||
+    operation.kind === 'read' ||
+    operation.kind === 'probe'
+  )
+    return inspectDirectory('.', operation);
   if (operation.kind === 'mkdir') {
     await mkdir(operation.name, { recursive: true });
     const child = await open(
@@ -81,22 +100,23 @@ async function inDirectory(
   operation: DirectoryOperation,
 ) {
   const stat = await handle.stat({ bigint: true });
-  const script = `import { directoryOperation } from ${JSON.stringify(import.meta.url)}; let input=''; for await (const chunk of process.stdin) input+=chunk; try { const a=JSON.parse(input); const result=await directoryOperation(a.device,a.inode,a.operation); console.log(JSON.stringify(result ?? {})); } catch(e) { console.log(JSON.stringify({message:e.message,code:e.code})); process.exitCode=1; }`;
-  return new Promise<{ device?: string; inode?: string }>((resolve, reject) => {
+  const script = `import { directoryOperation } from ${JSON.stringify(import.meta.url)}; let input=''; for await (const chunk of process.stdin) input+=chunk; try { const a=JSON.parse(input); const result=await directoryOperation(a.device,a.inode,a.operation); if(result?.contents) process.stdout.write(result.contents); else console.log(JSON.stringify(result ?? {})); } catch(e) { console.log(JSON.stringify({message:e.message,code:e.code})); process.exitCode=1; }`;
+  return new Promise<DirectoryResult>((resolve, reject) => {
     const child = spawn(
       process.execPath,
       ['--input-type=module', '-e', script],
       { cwd: path, stdio: ['pipe', 'pipe', 'pipe'] },
     );
-    let output = '';
-    child.stdout.on('data', (chunk: Buffer) => {
-      output += chunk.toString();
-    });
+    const chunks: Buffer[] = [];
+    child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
     child.on('error', reject);
     child.stdin.on('error', () => {});
     child.on('close', (code) => {
-      if (code === 0)
-        resolve(JSON.parse(output) as { device?: string; inode?: string });
+      const data = Buffer.concat(chunks);
+      if (code === 0 && operation.kind === 'read')
+        return resolve({ contents: data });
+      const output = data.toString();
+      if (code === 0) resolve(JSON.parse(output) as DirectoryResult);
       else {
         try {
           const error = JSON.parse(output) as {
@@ -121,6 +141,51 @@ async function inDirectory(
       }),
     );
   });
+}
+
+async function inspectDirectory(
+  path: string,
+  operation: ReadOperation,
+): Promise<DirectoryResult> {
+  if (operation.kind === 'list') return { names: await readdir(path) };
+  if (operation.kind === 'probe') {
+    for (const name of operation.names) {
+      if (await fingerprint(join(path, name))) return { exists: true };
+    }
+    return { exists: false };
+  }
+  const file = join(path, operation.name);
+  const before = await fingerprint(file);
+  if (!before) throw new Error('Source missing');
+  const handle = await open(
+    file,
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  );
+  try {
+    const s = await handle.stat();
+    if (
+      !s.isFile() ||
+      s.nlink !== 1 ||
+      s.size > operation.limit ||
+      s.size === 0
+    )
+      throw new Error('Unsafe or oversized file');
+    const data = Buffer.allocUnsafe(s.size);
+    let offset = 0;
+    while (offset < data.length) {
+      const { bytesRead } = await handle.read(
+        data,
+        offset,
+        data.length - offset,
+      );
+      if (!bytesRead) throw new Error('Incomplete source');
+      offset += bytesRead;
+    }
+    if ((await fingerprint(file)) !== before) throw new Error('Source changed');
+    return { contents: data };
+  } finally {
+    await handle.close();
+  }
 }
 
 async function commitFile(
@@ -162,6 +227,54 @@ export class ServerOutput {
   constructor(directory: string) {
     this.destination = resolve(directory);
   }
+  // Operations use catalog folders and individual filenames discovered by the server.
+  async inspect(
+    folder: string,
+    operation: ReadOperation,
+  ): Promise<DirectoryResult> {
+    const names =
+      operation.kind === 'list'
+        ? []
+        : operation.kind === 'probe'
+          ? operation.names
+          : [operation.name];
+    if (
+      (folder && !/^[a-z0-9-]+$/.test(folder)) ||
+      names.some((n) => !n || n.startsWith('.') || basename(n) !== n)
+    )
+      throw new Error('Unsafe name');
+    const flags =
+      constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
+    const root = await open(this.destination, flags);
+    let child: FileHandle | undefined;
+    try {
+      const path =
+        process.platform === 'linux'
+          ? `/proc/self/fd/${root.fd}`
+          : this.destination;
+      if (folder) {
+        try {
+          child = await open(join(path, folder), flags);
+        } catch (error) {
+          if (missing(error) && operation.kind !== 'read')
+            return { names: [], exists: false };
+          throw error;
+        }
+      }
+      const parent = child ?? root;
+      if (process.platform === 'linux')
+        return await inspectDirectory(`/proc/self/fd/${parent.fd}`, operation);
+      const pinned = await root.stat(),
+        current = await lstat(path);
+      if (pinned.dev !== current.dev || pinned.ino !== current.ino)
+        throw new Error('Output directory changed');
+      return await inDirectory(parent, join(path, folder), operation);
+    } finally {
+      await child?.close();
+      await root.close();
+    }
+  }
+
   protected async writeOutput(
     parent: FileHandle,
     directory: string,
@@ -227,7 +340,7 @@ export class ServerOutput {
         const folder = dirname(file.path) === '.' ? '' : dirname(file.path);
         if (!parents.has(folder)) {
           const path = join(anchored(root, canonicalRoot), folder);
-          let identity: { device?: string; inode?: string } | undefined;
+          let identity: DirectoryResult | undefined;
           if (process.platform === 'linux')
             await mkdir(path, { recursive: true });
           else

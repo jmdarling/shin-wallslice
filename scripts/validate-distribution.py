@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parent.parent
 image = 'ghcr.io/jmdarling/shin-wallslice'
 template = ET.parse(root / 'templates/shin-wallslice.xml').getroot()
 assert template.tag == 'Container' and template.attrib['version'] == '2'
-expected = {'Name': 'shin-wallslice', 'Repository': image + ':1',
+expected = {'Name': 'shin-wallslice', 'Repository': image + ':2',
             'Network': 'bridge', 'Privileged': 'false', 'WebUI': 'http://[IP]:[PORT:3000]/'}
 for tag, value in expected.items():
     assert template.findtext(tag) == value, tag

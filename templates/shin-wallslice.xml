@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Container version="2">
   <Name>shin-wallslice</Name>
-  <Repository>ghcr.io/jmdarling/shin-wallslice:1</Repository>
+  <Repository>ghcr.io/jmdarling/shin-wallslice:2</Repository>
   <Registry>https://github.com/jmdarling/shin-wallslice/pkgs/container/shin-wallslice</Registry>
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
   <Support>https://github.com/jmdarling/shin-wallslice/issues</Support>
   <Project>https://github.com/jmdarling/shin-wallslice</Project>
-  <Overview>One wallpaper. Every device. Crop locally to six device presets, adjust framing and OLED shadows, then download PNGs or a ZIP. Optional AI is disabled by default. Single-user trusted-LAN access; no built-in login. Allow 4 GiB RAM and 4 GiB writable temporary disk space. Preferences persist in appdata; temporary jobs expire. Optional server saving (v1.2.0+) retains PNGs in a configured output directory; see the setup guide. Startup initializes only /data and preferences.json, then Fastify runs as UID/GID 1000.</Overview>
+  <Overview>One wallpaper. Every device. Crop locally to seven device presets, adjust framing and OLED shadows, then download PNGs or a ZIP. Optional AI is disabled by default. Single-user trusted-LAN access; no built-in login. Allow 4 GiB RAM and 4 GiB writable temporary disk space. Preferences persist in appdata; temporary jobs expire. Optional server saving (v1.2.0+) retains PNGs and originals in a configured output directory. Fill missing wallpapers for a new device from those files; see the setup guide. Startup initializes only /data and preferences.json, then Fastify runs as UID/GID 1000.</Overview>
   <Category>Tools:Utilities</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
   <Icon>https://raw.githubusercontent.com/jmdarling/shin-wallslice/main/docs/assets/icon.svg</Icon>

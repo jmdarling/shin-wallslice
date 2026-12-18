@@ -1,3 +1,4 @@
+import './fill-view.js';
 import { ActivityDock, activityStyles } from './activity-dock.js';
 import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import '@awesome.me/webawesome/dist/components/button/button.js';
@@ -52,7 +53,7 @@ export class ShinApp extends LitElement {
   readonly activity = new ActivityDock(this);
   private errorOperation = 'load';
   private retryDownload?: () => unknown;
-  page: 'input' | 'processing' | 'download' = 'input';
+  page: 'fill' | 'input' | 'processing' | 'download' = 'input';
   devices: Device[] = [];
   prefs: Preferences = {
     devices: [],
@@ -1093,6 +1094,11 @@ export class ShinApp extends LitElement {
         color: var(--app-muted);
       }
       .intro {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
         margin-bottom: 2rem;
       }
       .input-layout {
@@ -1597,6 +1603,14 @@ export class ShinApp extends LitElement {
     `,
   ];
   render() {
+    if (this.page === 'fill')
+      return html`<fill-view
+        .devices=${this.devices}
+        .folders=${this.prefs.organizeIntoDeviceFolders}
+        @back=${() => {
+          this.page = 'input';
+        }}
+      ></fill-view>`;
     const j = this.job;
     const usable = !!this.manifest && !this.dirty && !this.busy;
     return html` <header>
@@ -1611,6 +1625,21 @@ export class ShinApp extends LitElement {
           this.page === 'input'
             ? html`<div class="intro">
                   <h1>One wallpaper.<br />Every device.</h1>
+                  ${
+                    this.serverSavingEnabled
+                      ? html`<div>
+                          <wa-button
+                            appearance="outlined"
+                            ?disabled=${!!this.busy}
+                            @click=${() => {
+                              this.page = 'fill';
+                            }}
+                            >Fill missing wallpapers</wa-button
+                          >
+                          <p>Use originals and crops saved on this server.</p>
+                        </div>`
+                      : nothing
+                  }
                 </div>
                 <div class="input-layout">
                   <div

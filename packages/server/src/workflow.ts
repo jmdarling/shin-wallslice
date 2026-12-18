@@ -1,3 +1,4 @@
+import { registerFill } from './fill.js';
 import {
   mkdir,
   mkdtemp,
@@ -337,6 +338,17 @@ export async function registerWorkflow(
       busy = false;
     }
   };
+  if (serverOutput)
+    registerFill(
+      app,
+      serverOutput,
+      devices,
+      maxPixels,
+      uploadLimit,
+      config.jobTtlMinutes * 60000,
+      config.maxJobs,
+      exclusive,
+    );
   const prepareImage = async (source: string) => {
     const image = await sharp(source, { limitInputPixels: maxPixels })
       .timeout({ seconds: 30 })

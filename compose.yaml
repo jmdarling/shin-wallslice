@@ -1,6 +1,6 @@
 services:
   wallslice:
-    image: ghcr.io/jmdarling/shin-wallslice:1.8.1
+    image: ghcr.io/jmdarling/shin-wallslice:2.0.0
     container_name: shin-wallslice
     restart: unless-stopped
     mem_limit: 4g
@@ -11,7 +11,7 @@ services:
     #   SHIN_WALLSLICE_OUTPUT_DIRECTORY: /data/output
     volumes:
       - wallslice-data:/data
-      # Optional dedicated host folder; prepare for UID/GID 1000 write/traverse.
+      # Optional dedicated host folder; prepare for UID/GID 1000 read/write/traverse.
       # Without this mapping, enabled saving uses the existing data volume.
       # - /srv/shin-wallslice-output:/data/output
 

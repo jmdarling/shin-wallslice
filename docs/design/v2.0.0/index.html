@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fill a device · shin-wallslice design study</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: light dark;
+      --bg: #f1f0f7;
+      --ink: #292438;
+      --paper: #fff;
+      --accent: #624696;
+      --muted: #61586f;
+      --line: #867a98;
+      --warn: #775010;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #201e2a;
+        --ink: #f4f0ff;
+        --paper: #2b2838;
+        --accent: #d1b5ff;
+        --muted: #c8bfd9;
+        --line: #9486aa;
+        --warn: #f1c078;
+      }
+    }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      margin: 0;
+      font:
+        16px/1.5 'Avenir Next',
+        'Segoe UI',
+        sans-serif;
+    }
+    header,
+    footer,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    header,
+    footer {
+      padding: 16px max(5%, (100% - 1160px)/2);
+      border-bottom: 1px solid var(--line);
+    }
+    header strong {
+      font-size: 21px;
+      letter-spacing: -0.045em;
+    }
+    main {
+      width: min(90%, 1160px);
+      margin: 36px auto 0;
+      padding-bottom: 44px;
+    }
+    h1 {
+      font-size: clamp(27px, 4vw, 42px);
+      letter-spacing: -0.045em;
+      margin: 0;
+      line-height: 1.2;
+    }
+    p,
+    small {
+      color: var(--muted);
+      margin: 6px 0 0;
+    }
+    button,
+    select {
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 9px 15px;
+      max-width: 100%;
+    }
+    button:hover {
+      border-color: var(--accent);
+      text-decoration: underline;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    .primary {
+      background: var(--accent);
+      color: var(--paper);
+      border-color: var(--accent);
+    }
+    nav {
+      display: flex;
+      gap: 20px;
+      border-bottom: 1px solid var(--line);
+      margin: 22px 0 18px;
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+    nav button {
+      background: none;
+      color: var(--muted);
+      border: 0;
+      border-radius: 0;
+      padding: 12px 0;
+      border-bottom: 3px solid transparent;
+    }
+    nav [aria-pressed='true'] {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    #sheet {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+      gap: 28px 22px;
+      margin-top: 18px;
+    }
+    figure {
+      margin: 0;
+    }
+    .picture {
+      display: block;
+      width: 100%;
+      aspect-ratio: 3024/1986;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      padding: 0;
+      border: 0;
+      background: #292438;
+    }
+    .picture img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    figcaption {
+      margin-top: 10px;
+    }
+    label {
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    input {
+      accent-color: var(--accent);
+      width: 19px;
+      height: 19px;
+      margin: 0;
+    }
+    footer {
+      position: sticky;
+      bottom: 0;
+      background: var(--paper);
+      border-top: 1px solid var(--line);
+      border-bottom: none;
+    }
+    @media (max-width: 600px) {
+      nav {
+        gap: 0 14px;
+        font-size: 14px;
+      }
+      footer {
+        gap: 8px;
+        padding-block: 10px;
+      }
+      main {
+        margin-top: 20px;
+      }
+    }
+  </style>
+  <header>
+    <strong>shin-wallslice</strong
+    ><small>Design preview · Sample files only</small>
+  </header>
+  <main>
+    <h1>Fill missing wallpapers</h1>
+    <p>MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max) · 3024 × 1986 px</p>
+    <nav aria-label="Wallpaper groups"></nav>
+    <div class="row" id="guide"></div>
+    <section id="sheet" aria-label="Wallpaper previews"></section>
+  </main>
+  <footer></footer>
+  <dialog aria-labelledby="name">
+    <h2 id="name"></h2>
+    <p id="detail"></p>
+    <div id="source">
+      <img alt="Source with proposed crop" />
+      <div id="frame"></div>
+    </div>
+    <label>Position <input type="range" value="50" /></label>
+    <div class="row">
+      <button id="cancel">Cancel</button
+      ><button class="primary" id="apply">Apply framing</button>
+    </div>
+  </dialog>
+  <style>
+    dialog {
+      background: var(--paper);
+      color: var(--ink);
+      width: min(680px, 94vw);
+      padding: 24px;
+      border: 0;
+      border-radius: 14px;
+    }
+    dialog::backdrop {
+      background: #100d20aa;
+    }
+    h2 {
+      margin: 0;
+    }
+    #source {
+      position: relative;
+      overflow: hidden;
+      margin: 16px 0;
+    }
+    #source img {
+      display: block;
+      width: 100%;
+    }
+    #frame {
+      position: absolute;
+      outline: 2px solid white;
+      outline-offset: -2px;
+      box-shadow: 0 0 0 1000px #080614aa;
+    }
+    input[type='range'] {
+      flex: 1;
+    }
+    dialog .row {
+      margin-top: 18px;
+    }
+  </style>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const ratio = 3024 / 1986;
+    const art = [
+      '../../images/dusk-ridges.svg',
+      'radial-gradient(ellipse at 75% 120%,#f6c082 0%,#ed7970 38%,transparent 38.3%),radial-gradient(ellipse at 80% 85%,#ffcf96,#923757 58%,#291b46 59%,#151530)',
+      'radial-gradient(circle at 35% 35%,#fff4d7 0 8%,transparent 8.2%),linear-gradient(155deg,transparent 0 51%,#163538 51.2% 59%,#09252b 59.2%),linear-gradient(200deg,transparent 0 55%,#397875 55.2%),linear-gradient(#578e99,#ffdfac)',
+      'radial-gradient(ellipse at 10% 5%,#96e9ec,transparent 48%),repeating-radial-gradient(ellipse at 85% 115%,#20235a,#485cbd 12%,#94cdee 14%,#323883 16%)',
+      'linear-gradient(30deg,#232638 30%,transparent 30.2%),linear-gradient(-35deg,#604259 44%,transparent 44.2%),linear-gradient(#714e88,#f69e83 60%,#ffc689)',
+      'radial-gradient(circle at 60% 50%,#13182a 25%,#faefce 25.5%,#b46846 27%,#302339 39%,#111424 64%)',
+    ];
+    function src(i, w, h) {
+      if (!i) return art[0];
+      return (
+        'data:image/svg+xml,' +
+        encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="' +
+            w +
+            '" height="' +
+            h +
+            '"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;background:' +
+            art[i] +
+            '"></div></foreignObject></svg>',
+        )
+      );
+    }
+    const items = [
+      ['Dusk Ridges', 'Original', 4800, 3200],
+      ['Solar Drift', 'Generic 4K', 3840, 2160],
+      ['Stillwater', 'Original', 4000, 4000],
+      ['Tidal Glass', 'Generic 4K', 3840, 2160],
+      ['Last Light', 'MacBook Pro (2024)', 3024, 1964],
+      ['Eclipse', 'MacBook Pro (PROLED XDR)', 3024, 1986],
+    ].map(([name, from, w, h], i) => ({
+      name,
+      from,
+      w,
+      h,
+      url: src(i, w, h),
+      pos: 50,
+      selected: i < 4,
+      group: i < 4 ? 0 : i - 3,
+    }));
+    const dialog = $('dialog'),
+      slider = $('input[type=range]');
+    function adjust(item) {
+      $('#name').textContent = item.name;
+      $('#detail').textContent =
+        item.from + ' · ' + item.w + ' × ' + item.h + ' px';
+      $('#source img').src = item.url;
+      slider.value = item.pos;
+      const width = Math.min(1, (ratio * item.h) / item.w),
+        height = Math.min(1, item.w / item.h / ratio);
+      slider.oninput = () =>
+        Object.assign($('#frame').style, {
+          width: width * 100 + '%',
+          height: height * 100 + '%',
+          left: (1 - width) * slider.value + '%',
+          top: (1 - height) * slider.value + '%',
+        });
+      slider.oninput();
+      $('#apply').onclick = () => {
+        item.pos = slider.value;
+        dialog.close();
+        render();
+      };
+      $('#cancel').onclick = () => dialog.close();
+      dialog.showModal();
+    }
+    let group = 0,
+      saved = 0;
+    const groups = ['Ready', 'Needs enlargement', 'Already saved'];
+    function render() {
+      const shown = items.filter((item) => item.group === group);
+      $('nav').innerHTML = groups
+        .map(
+          (label, i) =>
+            '<button aria-pressed="' +
+            (i === group) +
+            '">' +
+            label +
+            ' (' +
+            items.filter((x) => x.group === i).length +
+            ')</button>',
+        )
+        .join('');
+      document.querySelectorAll('nav button').forEach(
+        (b, i) =>
+          (b.onclick = () => {
+            group = i;
+            render();
+            $('nav').children[i].focus();
+          }),
+      );
+      $('#guide').innerHTML =
+        '<p>' +
+        [
+          'No enlargement needed. Select a preview to adjust its framing.',
+          'These may look softer. Select each wallpaper you want to include.',
+          'These files will stay as they are.',
+        ][group] +
+        '</p>';
+      if (group === 0 && shown.length) {
+        const b = document.createElement('button');
+        const all = shown.every((x) => x.selected);
+        b.textContent = all ? 'Clear ready selection' : 'Select all ready';
+        b.onclick = () => {
+          shown.forEach((x) => (x.selected = !all));
+          render();
+        };
+        $('#guide').append(b);
+      }
+      $('#sheet').replaceChildren();
+      for (const item of shown) {
+        const fig = document.createElement('figure');
+        const tag = group === 2 ? 'div' : 'button';
+        fig.innerHTML =
+          '<' +
+          tag +
+          ' class="picture" aria-label="Adjust ' +
+          item.name +
+          '"><img alt="' +
+          item.name +
+          '"></' +
+          tag +
+          '><figcaption><label>' +
+          (group === 2 ? '' : '<input type="checkbox">') +
+          item.name +
+          '</label><small>' +
+          item.from +
+          ' · ' +
+          item.w +
+          ' × ' +
+          item.h +
+          '</small></figcaption>';
+        const image = fig.querySelector('img');
+        image.src = item.url;
+        image.style.objectPosition = item.pos + '% ' + item.pos + '%';
+        if (group !== 2) {
+          const box = fig.querySelector('input');
+          box.checked = item.selected;
+          box.onchange = () => {
+            item.selected = box.checked;
+            summary();
+          };
+          fig.querySelector('button').onclick = () => adjust(item);
+        } else fig.firstChild.removeAttribute('aria-label');
+        if (group === 1)
+          fig.querySelector('small').innerHTML +=
+            '<br><b style="color:var(--warn)">Enlarge by 1.1% · 22 px short</b>';
+        $('#sheet').append(fig);
+      }
+      if (!shown.length)
+        $('#sheet').textContent = 'No wallpapers in this group.';
+      summary();
+    }
+    function summary() {
+      const picked = items.filter((i) => i.selected),
+        n = picked.length,
+        soft = picked.filter((i) => i.group === 1).length;
+      $('footer').innerHTML =
+        '<div aria-live="polite">' +
+        (saved ? 'Preview only · ' + saved + ' created. ' : '') +
+        (n
+          ? n + ' selected' + (soft ? ' including ' + soft + ' to enlarge' : '')
+          : items.every((i) => i.group === 2)
+            ? 'All wallpapers fit this device.'
+            : 'No wallpapers selected') +
+        '<br><small>Device folder · Existing files stay untouched</small></div><div class="row">' +
+        (saved
+          ? '<button onclick="location.reload()">Reset demo</button>'
+          : '') +
+        '<button class="primary" ' +
+        (n ? '' : 'disabled') +
+        '>Save ' +
+        n +
+        ' to server</button></div>';
+      $('footer .primary').onclick = () => {
+        picked.forEach((i) => {
+          i.group = 2;
+          i.selected = false;
+          i.from = 'MacBook Pro (PROLED XDR)';
+          i.w = 3024;
+          i.h = 1986;
+        });
+        saved += n;
+        group = items.find((i) => i.group !== 2)?.group ?? 2;
+        render();
+        window.scrollTo(0, 0);
+      };
+    }
+    render();
+  </script>
+</html>

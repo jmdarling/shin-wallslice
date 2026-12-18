@@ -114,8 +114,9 @@ v2.0.0 image or later. Map the existing
 export root, including `originals/` and device folders, to the configured
 container path. UID/GID 1000 needs permission to list and traverse directories,
 read the existing images and create files in destination folders. Save a first
-wallpaper if the directory does not exist. On Input select **Fill missing
-wallpapers**, choose a device and scan. Review the proposed crops before saving.
+wallpaper if the directory does not exist. With server output configured, open **More
+actions** (⋮) in the Input header and choose **Fill missing wallpapers**.
+On v2.0.0, use the button beside the heading. Choose a device and scan. Review the proposed crops before saving.
 Existing targets in either layout stay untouched.
 
 ## Operate, update, and roll back

@@ -17,7 +17,7 @@ _[View the comparison full size](docs/images/device-outputs.png). One original, 
 
 shin-wallslice runs on your own server in a single container. Cropping and exports use local image processing; no account, database, or second container is required. Optional AI can suggest names and frame a detected subject through a vision service you configure.
 
-- **Fit your screens:** six bundled device presets, live source-size guidance before upload, independent crop positioning, and exact output dimensions.
+- **Fit your screens:** seven bundled device presets, live source-size guidance before upload, independent crop positioning, and exact output dimensions.
 - **Choose your framing:** local Smart (entropy), five anchors, or optional Smart (AI), with pointer, touch, and keyboard adjustments.
 - **Make shadows black:** OLEDify automatically recommends per-image defaults locally, optionally refines the cutoff with AI, and keeps manual control available.
 - **Take the results:** lossless PNGs individually or in a ZIP, optionally organized into device folders. ZIPs and server saves also include your unchanged upload in `originals/`. Configure an output directory to save the same files directly to your server, with confirmation before replacement.
@@ -47,10 +47,10 @@ shin-wallslice runs on your own server in a single container. Cropping and expor
 **Unraid:** [import the supplied template and Apply](docs/unraid.md). Community
 Applications listing is pending. No source checkout or build is needed.
 
-**Install version 1.7.0** for Linux amd64 and arm64. The
+**Install version 1.8.0** for Linux amd64 and arm64. The
 commands below install it without registry login. See the
-[release](https://github.com/jmdarling/shin-wallslice/releases/tag/v1.7.0) and
-[1.7.0 changes](docs/maintainers/v1.7.0-release-notes.md). The release records the
+[release](https://github.com/jmdarling/shin-wallslice/releases/tag/v1.8.0) and
+[1.8.0 changes](docs/maintainers/v1.8.0-release-notes.md). The release records the
 exact digest, native runtime checks, SBOM/provenance, and vulnerability reports.
 
 Allow **4 GiB application RAM** and **4 GiB free writable temporary disk**. One
@@ -73,7 +73,7 @@ docker run -d \
   --memory=4g \
   -p 8080:3000 \
   --mount type=volume,src=shin-wallslice-data,dst=/data \
-  ghcr.io/jmdarling/shin-wallslice:1.7.0
+  ghcr.io/jmdarling/shin-wallslice:1.8.0
 ```
 
 Open [http://localhost:8080](http://localhost:8080), or
@@ -100,7 +100,7 @@ is needed. Its contents are:
 ```yaml
 services:
   wallslice:
-    image: ghcr.io/jmdarling/shin-wallslice:1.7.0
+    image: ghcr.io/jmdarling/shin-wallslice:1.8.0
     container_name: shin-wallslice
     restart: unless-stopped
     mem_limit: 4g
@@ -202,12 +202,12 @@ the browser, not that the browser saved the file to your device.
 </picture>
 
 Choose **Output devices** on Input before finding an image. First use selects
-**iPhone 18 Pro Max** and **M5 iPad Pro 11-inch**; later visits restore your saved
+**iPhone 18 Pro Max** and **iPad Pro 11-inch (M5)**; later visits restore your saved
 choices. **Recommended source dimensions** updates immediately as you select or
 deselect devices, before you upload. The recommendation is width × height in
 pixels: the largest selected output width and the largest selected output height,
 which can come from different devices. The default choices recommend
-**2420 × 2868 px**; all six presets recommend **3840 × 2868 px**.
+**2420 × 2868 px**; all seven presets recommend **3840 × 2868 px**.
 
 This is guidance, not an upload requirement. Smaller images and other aspect
 ratios still work; individual crops may need upscaling. With nothing selected,
@@ -291,14 +291,21 @@ Individual PNGs always retain the device suffix. Install the downloaded file as 
 
 ## Devices and output sizes
 
-| Preset                        | Output pixels | Shape     |
-| ----------------------------- | ------------- | --------- |
-| iPhone 18 Pro Max             | 1320 × 2868   | Portrait  |
-| M5 iPad Pro 11-inch           | 2420 × 2420   | Square    |
-| M5 iPad Pro 13-inch           | 2752 × 2752   | Square    |
-| M1, 2020 MacBook Air          | 2560 × 1600   | Landscape |
-| 14-inch, Nov 2024 MacBook Pro | 3024 × 1964   | Landscape |
-| Generic 16:9 4K               | 3840 × 2160   | Landscape |
+| Preset                                             | Output pixels | Shape     |
+| -------------------------------------------------- | ------------- | --------- |
+| iPhone 18 Pro Max                                  | 1320 × 2868   | Portrait  |
+| iPad Pro 11-inch (M5)                              | 2420 × 2420   | Square    |
+| iPad Pro 13-inch (M5)                              | 2752 × 2752   | Square    |
+| MacBook Air (M1, 2020)                             | 2560 × 1600   | Landscape |
+| MacBook Pro (14-inch, M4, 2024)                    | 3024 × 1964   | Landscape |
+| MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max) | 3024 × 1986   | Landscape |
+| Generic 4K (16:9)                                  | 3840 × 2160   | Landscape |
+
+For the 14-inch M5 Pro MacBook Pro, check the display name in **About This Mac**.
+If it says **PROLED XDR**, choose **MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max)** (available
+in v1.8.0 and later). Selected alone, it recommends **3024 × 1986 px**.
+The **MacBook Pro (14-inch, M4, 2024)** preset produces **3024 × 1964 px**, 22 pixels shorter.
+You can select both and adjust each crop independently.
 
 The Input source-size recommendation uses these output dimensions, including the square tablet sizes. For a single selection it equals that preset's dimensions. It does not rotate presets or change output sizes.
 
@@ -421,7 +428,7 @@ docker run -d \
   -p 8080:3000 \
   --mount type=volume,src=shin-wallslice-data,dst=/data \
   --mount type=bind,src="$(pwd)/config/local.json",dst=/config/config.json,readonly \
-  ghcr.io/jmdarling/shin-wallslice:1.7.0
+  ghcr.io/jmdarling/shin-wallslice:1.8.0
 ```
 
 Use the absolute path to your private JSON file in the mount source. The file must exist and be readable by UID 1000; its parent directories must be traversable by that user. Protect files containing tokens from other users while granting that read access. The application does not need write access to `/config`. Do not place private files elsewhere in the build context and assume they will be ignored.
@@ -507,7 +514,7 @@ docker run -d \
   -e SHIN_WALLSLICE_HOST=0.0.0.0 \
   -e SHIN_WALLSLICE_PORT=3456 \
   -e SHIN_WALLSLICE_AI_ENABLED=false \
-  ghcr.io/jmdarling/shin-wallslice:1.7.0
+  ghcr.io/jmdarling/shin-wallslice:1.8.0
 ```
 
 This replaces the quick-start container, rather than running alongside it. The browser still uses port 8080. The built-in health check reads the effective configuration, including the overridden port.
@@ -613,7 +620,7 @@ The image defaults to non-root `node` with UID/GID 1000. The [Unraid template](d
 ### Update and roll back
 
 Back up preferences, private configuration, and any persistent output directories; download or save active outputs first.
-Examples pin `:1.7.0` for reproducibility. To upgrade, choose a newer verified exact
+Examples pin `:1.8.0` for reproducibility. To upgrade, choose a newer verified exact
 version from the release notes, replace the image tag in your run/Compose settings,
 and recreate using the same data volume, ports, and optional configuration.
 Alternatively `:1`, `:1.3`, or `:latest` track their stable release series.
@@ -622,7 +629,7 @@ Publication makes images available; it never automatically updates your server.
 For Docker run:
 
 ```sh
-docker pull ghcr.io/jmdarling/shin-wallslice:1.7.0
+docker pull ghcr.io/jmdarling/shin-wallslice:1.8.0
 docker stop shin-wallslice
 docker rm shin-wallslice
 ```
@@ -632,6 +639,10 @@ mount/settings**. Restart alone does not load a new image. With Compose, edit th
 image tag, then `docker compose pull` and `docker compose up -d` from the same project.
 With Unraid use Check for Updates → Update, retaining appdata. To pin or roll back,
 choose a previously verified exact version/digest in Repository and Apply.
+
+Version 1.8.0 adds the 14-inch PROLED XDR preset and updates device labels.
+Existing IDs and export paths are unchanged. Before rolling back to 1.7.0,
+deselect the new preset so the older catalog can load your preferences.
 
 Version 1.7.0 unifies notifications in the activity dock. No runtime configuration
 or stored-preference migration is required. Rollback to 1.6.0 restores the earlier
@@ -684,7 +695,7 @@ docker cp ./wallslice-backup/. shin-wallslice:/data/
 # Restore ownership on this dedicated volume before starting:
 docker run --rm --user 0 \
   --mount type=volume,src=shin-wallslice-data,dst=/data \
-  ghcr.io/jmdarling/shin-wallslice:1.7.0 true
+  ghcr.io/jmdarling/shin-wallslice:1.8.0 true
 docker start shin-wallslice
 ```
 
@@ -775,7 +786,7 @@ pnpm --filter @shin-wallslice/client exec playwright install --with-deps chromiu
 For a faster architecture runtime check under emulation, append `--quick` after
 the image and engine arguments, e.g.
 `node scripts/docker-smoke.mjs shin-wallslice:amd64 podman --quick`. This uses a
-smaller source while still checking all six PNGs, ZIP contents, and OLEDify.
+smaller source while still checking all seven PNGs, ZIP contents, and OLEDify.
 Default CI/release checks retain both full 8K source cases on native runners.
 
 With Docker Buildx and emulation configured, build and exercise each supported architecture separately:

@@ -1,5 +1,11 @@
 # Documentation images
 
+## v1.8.0 device names
+
+The light and dark workflow screenshots and OLEDify progress example show the
+updated catalog labels. The comparison uses the same source and three exported
+PNGs with current labels. Existing device IDs and export filenames are unchanged.
+
 ## v1.7.0 activity dock
 
 The six workflow screenshots now show the unified activity dock in the real

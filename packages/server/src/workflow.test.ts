@@ -76,7 +76,7 @@ async function render(
 }
 
 test('catalog, safe names, and crop geometry remain generic for new devices', () => {
-  expect(devices).toHaveLength(6);
+  expect(devices).toHaveLength(7);
   expect(defaultPreferences.devices).toEqual(
     devices.slice(0, 2).map((d) => d.id),
   );
@@ -196,7 +196,7 @@ test('full PNG/ZIP workflow produces exact preset sizes and matching contents, r
   expect(zipResponse.statusCode, zipResponse.body).toBe(200);
   const zip = new ZipReader(new Uint8ArrayReader(zipResponse.rawPayload));
   const entries = await zip.getEntries();
-  expect(entries).toHaveLength(7);
+  expect(entries).toHaveLength(devices.length + 1);
   for (const d of devices) {
     const response = await app.inject(m.outputs[d.id]!);
     const metadata = await sharp(response.rawPayload).metadata();
@@ -275,7 +275,7 @@ test('preferences survive server recreation while jobs expire and restart at Inp
   const { app, config } = await setup();
   const job = await upload(app, await image());
   const p = {
-    devices: [devices[5]!.id],
+    devices: ['generic-16x9-4k'],
     method: 'anchor',
     anchor: 'top-right',
     oled: true,

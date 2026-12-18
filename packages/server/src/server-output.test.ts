@@ -24,7 +24,11 @@ afterEach(async () => {
   for (const fn of cleanup.reverse()) await fn();
   cleanup.length = 0;
 });
-async function fixture(enabled = true, source?: Buffer) {
+async function fixture(
+  enabled = true,
+  source?: Buffer,
+  ids = [devices[0]!.id],
+) {
   const root = await mkdtemp(join(tmpdir(), 'wallslice-save-'));
   cleanup.push(() => rm(root, { recursive: true, force: true }));
   const outputDirectory = join(root, 'output');
@@ -55,7 +59,7 @@ async function fixture(enabled = true, source?: Buffer) {
       method: 'POST',
       url: `/api/jobs/${job.id}/render`,
       payload: {
-        crops: { [devices[0]!.id]: job.smart[devices[0]!.id] },
+        crops: Object.fromEntries(ids.map((id) => [id, job.smart[id]])),
         oled: true,
         threshold: 16,
       },
@@ -101,7 +105,11 @@ test('disabled saving has no API capability and ordinary exports remain availabl
 test.each([false, true])(
   'saving layout folders=%s matches ZIP bytes and persists through disposal and restart',
   async (folders) => {
-    const f = await fixture();
+    const macs = new Map([
+      ['14-inch-nov-2024-macbook-pro', 1964],
+      ['14-inch-macbook-pro-proled-xdr', 1986],
+    ]);
+    const f = await fixture(true, undefined, [...macs.keys()]);
     await expect(readdir(f.outputDirectory)).rejects.toMatchObject({
       code: 'ENOENT',
     });
@@ -115,19 +123,26 @@ test.each([false, true])(
     ).json<SaveResult>();
     expect(result.state).toBe('saved');
     expect(result.saved).toEqual(entries.map((e) => e.filename));
+    expect(entries).toHaveLength(macs.size + 1);
+    for (const [id, height] of macs) {
+      const path = folders ? `${id}/wallpaper.png` : `wallpaper-${id}.png`;
+      const response = await f.app.inject(f.manifest.outputs[id]!);
+      const contents = await readFile(join(f.outputDirectory, path));
+      expect(contents.equals(response.rawPayload)).toBe(true);
+      expect(await sharp(contents).metadata()).toMatchObject({
+        format: 'png',
+        width: 3024,
+        height,
+      });
+    }
     for (const e of entries) {
       if (e.directory) throw new Error('Unexpected ZIP directory entry');
       const contents = await readFile(join(f.outputDirectory, e.filename));
-      expect(contents).toEqual(
-        Buffer.from(await e.getData!(new Uint8ArrayWriter())),
+      expect(contents.equals(await e.getData!(new Uint8ArrayWriter()))).toBe(
+        true,
       );
       if (e.filename.startsWith('originals/'))
         expect(contents).toEqual(f.source);
-      else
-        expect(await sharp(contents).metadata()).toMatchObject({
-          width: devices[0]!.width,
-          height: devices[0]!.height,
-        });
     }
     await reader.close();
     await writeFile(join(f.outputDirectory, 'unrelated.txt'), 'keep');

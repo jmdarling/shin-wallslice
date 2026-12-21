@@ -13,7 +13,12 @@ type Review = {
   height: number;
   crop: Crop;
 };
-type Entry = { name: string; sources: Source[]; review?: Review };
+type Entry = {
+  name: string;
+  sources: Source[];
+  review?: Review;
+  download?: { id: string; source: Source; digest: string };
+};
 type Scan = { device: Device; entries: Entry[]; touched: number };
 const digest = (data: Buffer) =>
   createHash('sha256').update(data).digest('hex');
@@ -107,8 +112,13 @@ export function registerFill(
     sharp(data, { limitInputPixels: maxPixels, failOn: 'warning' })
       .autoOrient()
       .toColourspace('srgb');
-  async function review(entry: Entry, device: Device): Promise<FillItem> {
+  async function review(
+    entry: Entry,
+    device: Device,
+    gallery = false,
+  ): Promise<FillItem> {
     delete entry.review;
+    delete entry.download;
     const { name, sources } = entry;
     const notes: string[] = [];
     const blocked = (reason: string): FillItem => ({
@@ -154,9 +164,10 @@ export function registerFill(
             width,
             height,
             scale,
-            crop: targets.length
-              ? crop
-              : await smartCrop(data, width, height, device),
+            crop:
+              gallery || targets.length
+                ? crop
+                : await smartCrop(data, width, height, device),
             preview: 'data:image/webp;base64,' + preview.toString('base64'),
           };
         }
@@ -175,11 +186,16 @@ export function registerFill(
     if (!best)
       return blocked('No usable image. Restore a supported source and rescan.');
     const { source, width, height, scale, preview, crop } = best;
-    if (!targets.length)
+    if (gallery) {
+      if (!targets.length)
+        return { name, notes, group: scale > 1 ? 'enlarge' : 'ready' };
+      entry.download = { id: randomUUID(), source, digest: best.digest };
+    } else if (!targets.length)
       entry.review = { source, width, height, crop, digest: best.digest };
     return {
       name,
       notes,
+      ...(entry.download ? { downloadId: entry.download.id } : {}),
       group: targets.length ? 'saved' : scale > 1 ? 'enlarge' : 'ready',
       image: {
         source: source.device?.name ?? 'Original',
@@ -216,6 +232,41 @@ export function registerFill(
       const { entry, device } = lookup(req.params);
       return review(entry, device);
     }),
+  );
+  app.post<{ Params: Params }>('/api/gallery/:id/:index/review', async (req) =>
+    exclusive(async () => {
+      const { entry, device } = lookup(req.params);
+      return review(entry, device, true);
+    }),
+  );
+  app.get<{ Params: Params & { downloadId: string } }>(
+    '/api/gallery/:id/:index/:downloadId',
+    async (req, reply) =>
+      exclusive(async () => {
+        const { entry, device } = lookup(req.params);
+        const file = entry.download;
+        if (
+          !file ||
+          file.id !== req.params.downloadId ||
+          Object.keys(req.query as object).length
+        )
+          return invalid('Invalid download. Rescan saved wallpapers.', 400);
+        const data = await read(file.source).catch(() => undefined);
+        if (!data || digest(data) !== file.digest)
+          return invalid(
+            'The saved PNG changed or is no longer readable. Rescan saved wallpapers.',
+            409,
+          );
+        const name = entry.name + '-' + device.id + '.png';
+        return reply
+          .header('Cache-Control', 'no-store')
+          .header(
+            'Content-Disposition',
+            `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+          )
+          .type('image/png')
+          .send(data);
+      }),
   );
   app.post<{
     Params: Params;

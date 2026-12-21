@@ -74,6 +74,7 @@ export interface FillScan {
   count: number;
 }
 export interface FillItem {
+  downloadId?: string;
   name: string;
   group: FillGroup;
   notes: string[];

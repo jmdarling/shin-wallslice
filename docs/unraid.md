@@ -109,6 +109,14 @@ or replacing the container. Back up output folders separately if outside appdata
 removing appdata also removes outputs stored inside it. Temporary cleanup and
 Start over do not delete saved wallpapers or originals. See the [usage guide](../README.md#save-wallpapers-to-your-server).
 
+[Gallery](../README.md#gallery) requires a build containing v2.2.0 or later.
+Map your existing export root to the configured `outputDirectory`. UID/GID 1000
+needs to list and traverse its directories and read the images. In Input, open
+**More actions** (⋮) → **Gallery**, choose a device and **Scan saved wallpapers**.
+Choose **Download PNG** on a card for one unchanged device file. Anyone with app
+access can download it. Use the upload workflow for ZIPs. For missing sizes,
+choose **Fill missing wallpapers** and review before saving.
+
 For [Fill missing wallpapers](../README.md#fill-missing-wallpapers), use the
 v2.0.0 image or later. Map the existing
 export root, including `originals/` and device folders, to the configured

@@ -82,7 +82,7 @@ async function fixture(enabled = true, ai = false) {
     await mkdir(join(filename, '..'), { recursive: true });
     await writeFile(filename, bytes);
   };
-  return { post, scan, output, put };
+  return { app, post, scan, output, put };
 }
 
 test('mixed layouts, orientation, original precedence, exact output, no replacement and repeat scan', async () => {
@@ -242,3 +242,90 @@ test('serializes concurrent creates and saves the chosen edge without AI or OLED
   expect(pixel).toBe(10);
   expect(fetch).not.toHaveBeenCalled();
 }, 15000);
+
+test('Gallery serves only the reviewed device PNG and rescans after Fill', async () => {
+  const { app, post, put, scan, output } = await fixture(true, true);
+  const dusk = await png(3024, 1986);
+  const solar = await sharp(dusk).negate().png().toBuffer();
+  const flat = 'Dusk Ridges-' + target + '.png';
+  const nested = target + '/Solar Drift.png';
+  await put(flat, dusk);
+  await put(nested, solar);
+  await put('originals/Last Light.png', await png(3840, 2160));
+  const gallery = async () => {
+    const { id, count } = (await post('scan/' + target)).json<FillScan>();
+    const rows: FillItem[] = [];
+    for (let i = 0; i < count; i++) {
+      const response = await app.inject({
+        method: 'POST',
+        url: `/api/gallery/${id}/${i}/review`,
+      });
+      expect(response.statusCode).toBe(200);
+      rows.push(response.json<FillItem>());
+    }
+    return {
+      rows,
+      id,
+      url: (i: number) => `/api/gallery/${id}/${i}/${rows[i]!.downloadId}`,
+    };
+  };
+  const { rows, url, id } = await gallery();
+  expect(rows.map((r) => [r.name, r.group])).toEqual([
+    ['Dusk Ridges', 'saved'],
+    ['Last Light', 'ready'],
+    ['Solar Drift', 'saved'],
+  ]);
+  expect(rows[1]?.image).toBeUndefined();
+  expect((await app.inject(url(1))).statusCode).toBe(400);
+  expect(
+    (await post(id + '/1/save', { left: 0, top: 0, folders: true })).statusCode,
+  ).toBe(409);
+  for (const [i, bytes] of [
+    [0, dusk],
+    [2, solar],
+  ] as const) {
+    const response = await app.inject(url(i));
+    expect(response.headers['content-type']).toBe('image/png');
+    expect(response.headers['content-disposition']).toBe(
+      "attachment; filename*=UTF-8''" +
+        encodeURIComponent(rows[i]!.name + '-' + target + '.png'),
+    );
+    expect(response.rawPayload.equals(bytes)).toBe(true);
+  }
+  expect(
+    (await app.inject(url(0) + '?path=originals/Last.png')).statusCode,
+  ).toBe(400);
+  await put(target + '/Dusk Ridges.png', solar);
+  const duplicate = await gallery();
+  expect(duplicate.rows).toHaveLength(3);
+  expect((await app.inject(duplicate.url(0))).rawPayload.equals(dusk)).toBe(
+    true,
+  );
+  await put(flat, solar);
+  const stale = await app.inject(url(0));
+  expect(stale.statusCode).toBe(409);
+  expect(stale.json().message).toMatch(/Rescan/);
+  await rm(join(output, flat));
+  expect((await app.inject(url(0))).statusCode).toBe(409);
+  await symlink(join(output, nested), join(output, flat));
+  expect((await app.inject(url(0))).statusCode).toBe(409);
+  expect((await gallery()).rows[0]?.group).toBe('blocked');
+  await rm(join(output, flat));
+  expect((await (await scan()).save(1)).state).toBe('saved');
+  expect((await gallery()).rows.map((r) => r.group)).toEqual([
+    'saved',
+    'saved',
+    'saved',
+  ]);
+}, 20000);
+
+test('Gallery routes require server output', async () => {
+  const { app } = await fixture(false);
+  expect((await app.inject('/api/gallery/session/0/file')).statusCode).toBe(
+    404,
+  );
+  expect(
+    (await app.inject({ method: 'POST', url: '/api/gallery/session/0/review' }))
+      .statusCode,
+  ).toBe(404);
+});

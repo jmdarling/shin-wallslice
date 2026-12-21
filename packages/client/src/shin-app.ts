@@ -1,3 +1,4 @@
+import { downloadFile } from './download.js';
 import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
 import { anchoredCrop, cropMethods, cropMethodStyles } from './crop-method.js';
 import './fill-view.js';
@@ -54,7 +55,7 @@ export class ShinApp extends LitElement {
   readonly activity = new ActivityDock(this);
   private errorOperation = 'load';
   private retryDownload?: () => unknown;
-  page: 'fill' | 'input' | 'processing' | 'download' = 'input';
+  page: 'gallery' | 'fill' | 'input' | 'processing' | 'download' = 'input';
   devices: Device[] = [];
   prefs: Preferences = {
     devices: [],
@@ -642,29 +643,13 @@ export class ShinApp extends LitElement {
     this.busy = 'Preparing download…';
     this.error = '';
     try {
-      const response = await fetch(path);
-      if (!response.ok) {
-        let message = 'Download failed. Please retry.';
-        try {
-          message = ((await response.json()) as { message: string }).message;
-        } catch {
-          /* retain fallback */
-        }
-        throw new Error(message);
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
+      await downloadFile(path, filename);
       this.activity.set({
         id: 'download',
         label: 'Download handed to browser',
         state: 'completed',
         detail: filename,
       });
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
     } catch (e) {
       this.error = (e as Error).message;
     } finally {
@@ -1472,8 +1457,9 @@ export class ShinApp extends LitElement {
     `,
   ];
   render() {
-    if (this.page === 'fill')
+    if (this.page === 'fill' || this.page === 'gallery')
       return html`<fill-view
+        .fromGallery=${this.page === 'gallery'}
         .devices=${this.devices}
         .folders=${this.prefs.organizeIntoDeviceFolders}
         @back=${() => {
@@ -1501,8 +1487,12 @@ export class ShinApp extends LitElement {
                   )
                     menu.querySelector('button')?.focus();
                 }}
-                @wa-select=${() => {
-                  if (!this.busy) this.page = 'fill';
+                @wa-select=${(event: { detail: { item: Element } }) => {
+                  if (!this.busy)
+                    this.page =
+                      event.detail.item.getAttribute('value') === 'gallery'
+                        ? 'gallery'
+                        : 'fill';
                 }}
               >
                 <button
@@ -1524,6 +1514,8 @@ export class ShinApp extends LitElement {
                 </button>
                 <wa-dropdown-item ?disabled=${!!this.busy}
                   >Fill missing wallpapers</wa-dropdown-item
+                ><wa-dropdown-item value="gallery" ?disabled=${!!this.busy}
+                  >Gallery</wa-dropdown-item
                 >
               </wa-dropdown>`
             : nothing

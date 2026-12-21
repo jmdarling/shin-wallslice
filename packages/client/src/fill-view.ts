@@ -1,3 +1,4 @@
+import { downloadFile } from './download.js';
 import {
   anchoredCrop,
   cropMethods,
@@ -29,7 +30,7 @@ const labels = {
 const groups = Object.keys(labels) as FillGroup[];
 
 async function post<T>(path: string, body?: object): Promise<T> {
-  const response = await fetch('/api/fill/' + path, {
+  const response = await fetch('/api/' + path, {
     method: 'POST',
     ...(body
       ? {
@@ -46,6 +47,8 @@ async function post<T>(path: string, body?: object): Promise<T> {
 export class FillView extends LitElement {
   static properties = {
     devices: { attribute: false },
+    fromGallery: { attribute: false },
+    filling: { state: true },
     folders: { attribute: false },
     target: { state: true },
     group: { state: true },
@@ -55,6 +58,17 @@ export class FillView extends LitElement {
   };
   devices: Device[] = [];
   folders = false;
+  fromGallery = false;
+  private filling = false;
+  private get gallery() {
+    return this.fromGallery && !this.filling;
+  }
+  private switchView() {
+    this.filling = !this.filling;
+    this.rows = undefined;
+    this.dock.reset();
+    if (this.device) void this.scan();
+  }
   private target = '';
   private group: FillGroup = 'ready';
   private busy = '';
@@ -81,12 +95,14 @@ export class FillView extends LitElement {
     const activity = { id: 'scan', label: this.busy };
     this.dock.set({ ...activity, state: 'working' });
     try {
-      const { id, count } = await post<FillScan>('scan/' + this.device.id);
+      const { id, count } = await post<FillScan>('fill/scan/' + this.device.id);
       this.scanId = id;
       const rows: Row[] = [];
       for (let index = 0; index < count; index++) {
         if (!this.isConnected) return;
-        const item = await post<FillItem>(id + '/' + index + '/review');
+        const item = await post<FillItem>(
+          (this.gallery ? 'gallery/' : 'fill/') + id + '/' + index + '/review',
+        );
         rows.push({ ...item, index, selected: item.group === 'ready' });
         this.busy = 'Reviewed ' + rows.length + ' of ' + count;
         this.dock.set({ ...activity, state: 'working', detail: this.busy });
@@ -101,6 +117,7 @@ export class FillView extends LitElement {
         details: html`${warnings.map((r) => html`<p>${r.name} — ${r.notes.join(' ')}</p>`)}`,
       });
     } catch (error) {
+      if (this.gallery) this.dock.expanded = true;
       this.dock.set({
         ...activity,
         state: 'failed',
@@ -133,7 +150,7 @@ export class FillView extends LitElement {
         let result: FillResult;
         try {
           result = await post<FillResult>(
-            this.scanId + '/' + row.index + '/save',
+            'fill/' + this.scanId + '/' + row.index + '/save',
             { left, top, folders: this.folders },
           );
         } catch (error) {
@@ -284,6 +301,22 @@ export class FillView extends LitElement {
           </button>`
         : img;
     }
+    if (this.gallery)
+      return html`<article>
+        ${preview}
+        <div class="caption row">
+          <span>${row.name}</span>
+          <wa-button
+            appearance="outlined"
+            variant="brand"
+            ?disabled=${!!this.busy}
+            @click=${() => this.download(row)}
+            >Download PNG<span class="sr-only">
+              for ${row.name}</span
+            ></wa-button
+          >
+        </div>
+      </article>`;
     return html`<article>
       ${preview}
       <label
@@ -314,6 +347,60 @@ export class FillView extends LitElement {
       ${row.notes.map((n) => html`<p>${n}</p>`)}
     </article>`;
   }
+  private async download(row: Row) {
+    if (this.busy || !this.device || !row.downloadId) return;
+    this.busy = 'Preparing download';
+    const filename = row.name + '-' + this.device.id + '.png';
+    const activity = { id: 'download', label: filename };
+    this.dock.set({ ...activity, state: 'working' });
+    try {
+      await downloadFile(
+        `/api/gallery/${this.scanId}/${row.index}/${row.downloadId}`,
+        filename,
+        true,
+      );
+      this.dock.set({
+        ...activity,
+        state: 'completed',
+        detail: 'Download handed to browser',
+      });
+    } catch (error) {
+      this.dock.set({
+        ...activity,
+        state: 'failed',
+        detail: (error as Error).message,
+        action: { label: 'Rescan', run: () => this.scan() },
+      });
+      this.dock.expanded = true;
+    } finally {
+      this.busy = '';
+    }
+  }
+  private galleryGrid(rows: Row[]) {
+    const saved = rows.filter((r) => r.group === 'saved');
+    const blocked = rows.filter((r) => r.group === 'blocked');
+    const gaps = rows.filter(
+      (r) => r.group === 'ready' || r.group === 'enlarge',
+    ).length;
+    return html` <div class="row summary">
+        <p>
+          ${saved.length ? saved.length + ' saved' : 'No wallpapers saved for this device.'}
+          ${gaps ? ' · ' + gaps + ' missing this size' : nothing}
+        </p>
+        ${gaps ? html`<wa-button ?disabled=${!!this.busy} @click=${this.switchView}>Fill missing wallpapers</wa-button>` : nothing}
+      </div>
+      ${
+        blocked.length
+          ? html`<details>
+              <summary>Blocked (${blocked.length})</summary>
+              ${blocked.map((row) => html`<p>${row.name} — ${row.notes.join(' ')}</p>`)}
+            </details>`
+          : nothing
+      }
+      <section class="sheet" aria-label="Saved wallpapers">
+        ${saved.map((row) => this.card(row))}
+      </section>`;
+  }
   private grid() {
     const rows = this.rows!;
     if (!rows.length)
@@ -321,6 +408,7 @@ export class FillView extends LitElement {
         No matching files. Save wallpapers to this server or restore exported
         files and rescan.
       </p>`;
+    if (this.gallery) return this.galleryGrid(rows);
     const shown = rows.filter((r) => r.group === this.group);
     const all = shown.every((r) => r.selected);
     return html`<nav aria-label="Wallpaper groups">
@@ -367,11 +455,11 @@ export class FillView extends LitElement {
           ><wa-button
             appearance="outlined"
             ?disabled=${!!this.busy}
-            @click=${() => this.dispatchEvent(new Event('back'))}
-            >Back to Input</wa-button
+            @click=${() => (this.filling ? this.switchView() : this.dispatchEvent(new Event('back')))}
+            >${this.filling ? 'Back to Gallery' : 'Back to Input'}</wa-button
           >
         </header>
-        <h1>Fill missing wallpapers</h1>
+        <h1>${this.gallery ? 'Gallery' : 'Fill missing wallpapers'}</h1>
         ${
           this.rows
             ? html`<div class="row">
@@ -393,14 +481,21 @@ export class FillView extends LitElement {
                   >
                 </div>
               </div>`
-            : html` <p>
-                  Match originals and device crops by filename. Files with the
-                  same wallpaper name are treated as one image.
-                </p>
-                <p>
-                  Local Smart framing keeps existing colors. No AI or additional
-                  OLEDify.
-                </p>
+            : html` ${
+                  this.gallery
+                    ? html`<p>
+                        Choose a device to browse and download its saved
+                        wallpapers.
+                      </p>`
+                    : html`<p>
+                          Match originals and device crops by filename. Files
+                          with the same wallpaper name are treated as one image.
+                        </p>
+                        <p>
+                          Local Smart framing keeps existing colors. No AI or
+                          additional OLEDify.
+                        </p>`
+                }
                 <label for="device">Device</label
                 ><select
                   id="device"
@@ -423,7 +518,7 @@ export class FillView extends LitElement {
       </main>
       <footer>
         ${
-          this.rows?.length
+          !this.gallery && this.rows?.length
             ? html`<div class="row">
                 <div>
                   ${picked.length} selected ·
@@ -555,6 +650,22 @@ export class FillView extends LitElement {
       }
       article {
         min-width: 0;
+      }
+      .summary {
+        border-block: 1px solid var(--app-panel-border);
+        margin: 1rem 0;
+        padding: 0.7rem 0;
+      }
+      .caption {
+        margin-top: 0.65rem;
+        font-weight: 650;
+      }
+      .caption span {
+        flex: 1 1 7rem;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--app-warning);
       }
       .picture:hover,
       :focus-visible {

@@ -1,10 +1,15 @@
 # Documentation images
 
+## v2.2.0 Gallery menu
+
+Captured [light](input-light.png) and [dark](input-dark.png) in Chromium at
+1440 × 1000 using the Vite development server, default device preferences,
+AI disabled and the [Gallery example](../../README.md#gallery) as the output
+directory. Open **More actions** in the Input header to show both menu entries.
+
 ## v2.1.0 menu and framing controls
 
-Captured the built app in Chromium at 1440 × 1000 in light and dark modes.
-[input-light.png](input-light.png) and [input-dark.png](input-dark.png) show
-the open **More actions** menu with server output enabled. [fill-adjust.png](fill-adjust.png)
+Captured the built app in Chromium at 1440 × 1000. [fill-adjust.png](fill-adjust.png)
 shows Solar Drift with the top-right anchor selected before manual adjustment.
 Use the collection below with AI disabled and select the 14-inch PROLED XDR
 MacBook Pro. Open Solar Drift from Ready in light mode.

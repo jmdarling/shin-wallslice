@@ -22,7 +22,11 @@ change it if occupied. Container port stays 3000. Open the container's **WebUI**
 **Autostart** on the Docker tab. Once approved for Apps, search for shin-wallslice
 there and install using the same choices.
 
-Allow 4 GiB application RAM and 4 GiB free temporary disk storage. The default
+Start with 4 GiB of RAM and 4 GiB of free temporary disk. For large images, check both available NAS memory and the container memory limit. Allow room for decoded pixels, processing buffers and ZIPs. Each job stores its original, normalized PNG and current renders. Up to four jobs coexist by default (`maxJobs`), with one image or ZIP operation at a time. If slots fill, use **Start over** in unused tabs or wait for expiry. If processing runs out of resources, free scratch or output space or increase available memory before retrying.
+
+Starting with v2.3.0, the app no longer caps wallpaper sizes or reserves disk. Remove `memoryBudgetMiB` and `temporaryStorageMiB` from mounted JSON and delete `SHIN_WALLSLICE_MEMORY_BUDGET_MIB` and `SHIN_WALLSLICE_TEMPORARY_STORAGE_MIB` from the Unraid template if present. Apply the changes and check the logs for remaining deprecation warnings. See [resource planning](../README.md#memory-storage-and-limits).
+
+The default
 writable container layer holds `/tmp/shin-wallslice`. A dedicated scratch bind mount
 is optional; prepare it for UID/GID 1000 separately. Do not mount a small RAM-backed
 `/tmp` without budgeting its memory. Preferences persist under `/data`; temporary images and exports expire on restart/replacement. Explicit server-saved wallpapers and originals persist when configured as below. Download or save active work first.

@@ -108,8 +108,6 @@ test.each([
   [{ ...config, host: '' }, 'host'],
   [{ ...config, logLevel: 'noisy' }, 'logLevel'],
   [{ ...config, extra: true }, 'unknown setting'],
-  [{ ...config, memoryBudgetMiB: 512 }, 'memoryBudgetMiB'],
-  [{ ...config, temporaryStorageMiB: -1 }, 'temporaryStorageMiB'],
   [{ ...config, jobTtlMinutes: 0 }, 'jobTtlMinutes'],
   [{ ...config, maxJobs: 1.5 }, 'maxJobs'],
   [{ ...config, dataDirectory: '' }, 'dataDirectory'],

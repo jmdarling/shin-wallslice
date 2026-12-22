@@ -49,13 +49,13 @@ shin-wallslice runs on your own server in a single container. Cropping and expor
 **Unraid:** [import the supplied template and Apply](docs/unraid.md). Community
 Applications listing is pending. No source checkout or build is needed.
 
-**Install version 2.2.0** for Linux amd64 and arm64. The
+**Install version 2.3.0** for Linux amd64 and arm64. The
 commands below install it without registry login. See the
-[release](https://github.com/jmdarling/shin-wallslice/releases/tag/v2.2.0) and
-[2.2.0 changes](docs/maintainers/v2.2.0-release-notes.md). The release records the
+[release](https://github.com/jmdarling/shin-wallslice/releases/tag/v2.3.0) and
+[2.3.0 changes](docs/maintainers/v2.3.0-release-notes.md). The release records the
 exact digest, native runtime checks, SBOM/provenance, and vulnerability reports.
 
-Allow **4 GiB application RAM** and **4 GiB free writable temporary disk**. One
+Start with **4 GiB application RAM** and **4 GiB free writable temporary disk**. [Plan for more](#memory-storage-and-limits) when processing large images. One
 image supports Linux amd64 and arm64. Ordinary processing works without AI or
 another service container; optional AI is disabled by default.
 
@@ -75,7 +75,7 @@ docker run -d \
   --memory=4g \
   -p 8080:3000 \
   --mount type=volume,src=shin-wallslice-data,dst=/data \
-  ghcr.io/jmdarling/shin-wallslice:2.2.0
+  ghcr.io/jmdarling/shin-wallslice:2.3.0
 ```
 
 Open [http://localhost:8080](http://localhost:8080), or
@@ -102,7 +102,7 @@ is needed. Its contents are:
 ```yaml
 services:
   wallslice:
-    image: ghcr.io/jmdarling/shin-wallslice:2.2.0
+    image: ghcr.io/jmdarling/shin-wallslice:2.3.0
     container_name: shin-wallslice
     restart: unless-stopped
     mem_limit: 4g
@@ -218,7 +218,7 @@ allows upload. Processing requires a device before continuing to Download.
 
 Select **Choose File**, drop one image onto the page, or paste a copied image while on Input. Accepted formats are **still JPEG, PNG, and WebP**. Animated images are rejected. Paste requires an actual image on the clipboard; a copied URL or file reference may not contain image data. File selection is always an alternative.
 
-Choose a source with enough resolution for your largest output. Orientation is normalized before cropping. At default settings the decoded limit is about **56 megapixels**, including 7680 × 4320 and 8192 × 4320; the upload byte limit is **512 MiB**. A compressed file's size alone does not indicate whether its decoded pixels will fit.
+Choose a source with enough resolution for your largest output. Orientation is normalized before cropping. The recommendation is guidance. Smaller sources may need enlargement, and large files may require more memory and disk space.
 
 ### 2. Frame each screen
 
@@ -313,7 +313,7 @@ The Input source-size recommendation uses these output dimensions, including the
 
 Tablet outputs are intentionally square. You can use a preset on any device that suits its dimensions; model names identify the bundled presets rather than auto-detected hardware.
 
-Custom devices are currently a source-level change. Edit [devices.json](packages/server/src/devices.json), add a unique lowercase hyphenated ID, display name, and positive integer width/height, then rebuild the app/image. Dimensions are capped at 16384 per side and the complete catalog must fit processing/storage budgets. There is no runtime custom-device editor or catalog override.
+Custom devices are currently a source-level change. Edit [devices.json](packages/server/src/devices.json), add a unique lowercase hyphenated ID, display name, and positive integer width/height, then rebuild the app/image. There is no runtime custom-device editor or catalog override.
 
 ### Save wallpapers to your server
 
@@ -499,7 +499,7 @@ docker run -d \
   -p 8080:3000 \
   --mount type=volume,src=shin-wallslice-data,dst=/data \
   --mount type=bind,src="$(pwd)/config/local.json",dst=/config/config.json,readonly \
-  ghcr.io/jmdarling/shin-wallslice:2.2.0
+  ghcr.io/jmdarling/shin-wallslice:2.3.0
 ```
 
 Use the absolute path to your private JSON file in the mount source. The file must exist and be readable by UID 1000; its parent directories must be traversable by that user. Protect files containing tokens from other users while granting that read access. The application does not need write access to `/config`. Do not place private files elsewhere in the build context and assume they will be ignored.
@@ -515,8 +515,6 @@ These are the shipped local defaults:
   "logLevel": "info",
   "dataDirectory": "./data",
   "temporaryDirectory": "./tmp",
-  "memoryBudgetMiB": 2048,
-  "temporaryStorageMiB": 4096,
   "jobTtlMinutes": 30,
   "maxJobs": 4,
   "oledMinimumDarkPercentage": 15,
@@ -528,18 +526,16 @@ These are the shipped local defaults:
 
 The optional `outputDirectory` setting is intentionally omitted from defaults. The image bundles the same defaults except `dataDirectory` is `/data` and `temporaryDirectory` is `/tmp/shin-wallslice`.
 
-| Setting               | Meaning and validation                                                                                                                                                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `host`                | Nonempty bind address; use `0.0.0.0` for container IPv4 port mapping                                                                                                                                                                 |
-| `port`                | Integer 1–65535; must be available and permitted for the runtime user                                                                                                                                                                |
-| `logLevel`            | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, or `silent`                                                                                                                                                                      |
-| `dataDirectory`       | Nonempty writable path; stores only `preferences.json`, replaced atomically                                                                                                                                                          |
-| `outputDirectory`     | Optional nonempty path without control characters; omitted by default (server saving disabled). Missing directories are created on save; inaccessible/full destinations report save errors. Must be separate from temporary storage. |
-| `temporaryDirectory`  | Nonempty writable **dedicated application directory**, separate from the data directory; restart deletes its `wallslice-*` directories, including crash leftovers                                                                    |
-| `memoryBudgetMiB`     | Integer 1024–3072; processing memory planning budget, default 2048 MiB for a deployment with 4 GiB available                                                                                                                         |
-| `temporaryStorageMiB` | Integer 1024–65536; conservative storage reservation budget, default 4096 MiB; must cover at least one complete job                                                                                                                  |
-| `jobTtlMinutes`       | Integer 1–1440; idle lifetime, default 30 minutes                                                                                                                                                                                    |
-| `maxJobs`             | Integer 1–16; upper bound on temporary jobs, further reduced by the storage budget                                                                                                                                                   |
+| Setting              | Meaning and validation                                                                                                                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `host`               | Nonempty bind address; use `0.0.0.0` for container IPv4 port mapping                                                                                                                                                                 |
+| `port`               | Integer 1–65535; must be available and permitted for the runtime user                                                                                                                                                                |
+| `logLevel`           | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, or `silent`                                                                                                                                                                      |
+| `dataDirectory`      | Nonempty writable path; stores only `preferences.json`, replaced atomically                                                                                                                                                          |
+| `outputDirectory`    | Optional nonempty path without control characters; omitted by default (server saving disabled). Missing directories are created on save; inaccessible/full destinations report save errors. Must be separate from temporary storage. |
+| `temporaryDirectory` | Nonempty writable **dedicated application directory**, separate from the data directory; restart deletes its `wallslice-*` directories, including crash leftovers                                                                    |
+| `jobTtlMinutes`      | Integer 1–1440; idle lifetime, default 30 minutes                                                                                                                                                                                    |
+| `maxJobs`            | Integer 1–16; maximum concurrent temporary jobs, default 4                                                                                                                                                                           |
 
 | `oledMinimumDarkPercentage` | Finite percentage in **0–100 percentage points**, default **15**, fractions allowed (15 means 15%, not 0.15). |
 | `oledNearBlackCutoff` | Integer **0–255**, default **32**; inclusive per-channel local classification cutoff. |
@@ -559,8 +555,6 @@ Set these on the process or container. Unset variables preserve JSON/default val
 | `dataDirectory`             | `SHIN_WALLSLICE_DATA_DIRECTORY`               | Nonempty path                                                               |
 | `outputDirectory`           | `SHIN_WALLSLICE_OUTPUT_DIRECTORY`             | Nonempty path; omit to disable saving                                       |
 | `temporaryDirectory`        | `SHIN_WALLSLICE_TEMPORARY_DIRECTORY`          | Nonempty path                                                               |
-| `memoryBudgetMiB`           | `SHIN_WALLSLICE_MEMORY_BUDGET_MIB`            | Integer 1024–3072                                                           |
-| `temporaryStorageMiB`       | `SHIN_WALLSLICE_TEMPORARY_STORAGE_MIB`        | Integer 1024–65536                                                          |
 | `jobTtlMinutes`             | `SHIN_WALLSLICE_JOB_TTL_MINUTES`              | Integer 1–1440                                                              |
 | `maxJobs`                   | `SHIN_WALLSLICE_MAX_JOBS`                     | Integer 1–16                                                                |
 | `oledMinimumDarkPercentage` | `SHIN_WALLSLICE_OLED_MINIMUM_DARK_PERCENTAGE` | Unsigned decimal percentage 0–100, fractions allowed; default 15            |
@@ -585,7 +579,7 @@ docker run -d \
   -e SHIN_WALLSLICE_HOST=0.0.0.0 \
   -e SHIN_WALLSLICE_PORT=3456 \
   -e SHIN_WALLSLICE_AI_ENABLED=false \
-  ghcr.io/jmdarling/shin-wallslice:2.2.0
+  ghcr.io/jmdarling/shin-wallslice:2.3.0
 ```
 
 This replaces the quick-start container, rather than running alongside it. The browser still uses port 8080. The built-in health check reads the effective configuration, including the overridden port.
@@ -653,24 +647,16 @@ When a crop changes, the app regenerates matching previews/exports before enabli
 
 ## Memory, storage, and limits
 
-The default **2048 MiB processing budget** targets a deployment with **4 GiB available application memory**. This budget is a planning input, not an OS-enforced ceiling; `--memory=4g` / Compose `mem_limit: 4g` enforces the container limit. Local production needs sufficient host memory too.
+Starting with v2.3.0, shin-wallslice sets no file size, pixel count or per-side ceiling on uploads, saved images or device presets. Image formats, codecs, browsers, proxies and the runtime still have practical limits. Keep access restricted to trusted users. Even small compressed files can expand enough to exhaust memory or disk.
 
-| Resource                     | Default behavior                                                                   |
-| ---------------------------- | ---------------------------------------------------------------------------------- |
-| Decoded image                | At most 55,924,053 pixels (about 56 MP)                                            |
-| Upload                       | At most 512 MiB of compressed input                                                |
-| Temporary reservation budget | 4096 MiB; provide at least that much actual free disk                              |
-| Job capacity                 | Up to `maxJobs` (4), further restricted by storage reservations; defaults admit 3  |
-| Processing                   | One image/ZIP operation at a time; competing work may get a retryable busy message |
-| Idle expiry                  | 30 minutes, swept every 30 seconds; active processing finishes before cleanup      |
-
-The decoded-pixel limit is `floor((memoryBudgetMiB - 768) × 1048576 / 24)`. The application reserves 24 bytes per source pixel plus 768 MiB overhead; upload bytes are capped at one quarter of the memory budget. Metadata is checked before decoding, Sharp caching is disabled, and Sharp concurrency is one.
-
-Storage admission conservatively reserves the upload allowance for the retained original, eight bytes per maximum source pixel, ten bytes per output pixel across the catalog, and 16 MiB per job. Actual usage is often smaller. Every active job retains the unchanged upload alongside its normalized working source; ZIP downloads and server saves add one original per export. ZIP size therefore also depends on the uploaded file size. Raising a reservation setting does **not** allocate disk or memory; provision the resources too. Choose memory/storage values together so at least one complete job fits, or startup fails.
+- **Memory** — A single 8-bit RGBA image needs four bytes per pixel before processing overhead. A 16,384 × 8,192 frame alone uses 512 MiB. Allow extra space for decoding, resizing, OLEDify, saved files and ZIP assembly. Docker's `--memory=4g` and Compose's `mem_limit: 4g` constrain the container. Increase them only if the host has sufficient memory.
+- **Disk** — Uploads stream to temporary storage. Each job retains the original, normalized PNG, preview and current crops. Allow additional space for exported copies, including the original. No disk space is reserved in advance.
+- **Concurrency** — One image or ZIP operation runs at a time. Up to `maxJobs` jobs (default 4) can coexist. If all slots are occupied, use **Start over** in an unused tab or wait for idle jobs to expire (default 30 minutes, checked every 30 seconds). Retry busy operations after processing finishes.
+- **Upgrading** — Remove `memoryBudgetMiB` and `temporaryStorageMiB` from your JSON override and unset `SHIN_WALLSLICE_MEMORY_BUDGET_MIB` and `SHIN_WALLSLICE_TEMPORARY_STORAGE_MIB` in your deployment. Restart or recreate the container. Each retired setting is ignored and logs one startup warning if still supplied.
 
 The temporary original is retained across rerenders. Generated outputs replace the previous generation; no unbounded render history is kept. Old URLs fail clearly rather than returning stale results. Start over deletes the job immediately. Shutdown removes temporary jobs, and restart removes crash leftovers under `wallslice-*` directories. Use a dedicated temporary directory, do not share it between running instances, and do not put unrelated files in those job subdirectories.
 
-Containers keep `/tmp/shin-wallslice` in their writable layer by default. For NAS systems with a small Docker storage image, you may map a dedicated writable host scratch directory to `/tmp/shin-wallslice`; grant UID/GID 1000 access. Keep it separate from `/data`. Do not add a small RAM-backed `/tmp` mount without accounting for the configured storage budget and memory limit.
+Containers keep `/tmp/shin-wallslice` in their writable layer by default. For NAS systems with a small Docker storage image, you may map a dedicated writable host scratch directory to `/tmp/shin-wallslice`; grant UID/GID 1000 access. Keep it separate from `/data`. Do not add a small RAM-backed `/tmp` mount without accounting for scratch usage and the container memory limit.
 
 ## Persistence and privacy
 
@@ -703,7 +689,7 @@ The image defaults to non-root `node` with UID/GID 1000. The [Unraid template](d
 ### Update and roll back
 
 Back up preferences, private configuration, and any persistent output directories; download or save active outputs first.
-Examples pin `:2.2.0` for reproducibility. To upgrade, choose a newer verified exact
+Examples pin `:2.3.0` for reproducibility. To upgrade, choose a newer verified exact
 version from the release notes, replace the image tag in your run/Compose settings,
 and recreate using the same data volume, ports, and optional configuration.
 Alternatively `:2`, `:2.1`, or `:latest` track their stable release series.
@@ -712,7 +698,7 @@ Publication makes images available; it never automatically updates your server.
 For Docker run:
 
 ```sh
-docker pull ghcr.io/jmdarling/shin-wallslice:2.2.0
+docker pull ghcr.io/jmdarling/shin-wallslice:2.3.0
 docker stop shin-wallslice
 docker rm shin-wallslice
 ```
@@ -722,6 +708,8 @@ mount/settings**. Restart alone does not load a new image. With Compose, edit th
 image tag, then `docker compose pull` and `docker compose up -d` from the same project.
 With Unraid use Check for Updates → Update, retaining appdata. To pin or roll back,
 choose a previously verified exact version/digest in Repository and Apply.
+
+Version 2.3.0 removes wallpaper size caps. Review [resource planning and retired settings](#memory-storage-and-limits) before upgrading. Keep the same mounts and preferences. Rolling back to `:2.2.0` restores size checks, so some large saved files may no longer open in Gallery or Fill.
 
 Version 2.2.0 adds [Gallery](#gallery). Anyone who can reach the app can
 download saved device PNGs when server output is configured. Keep existing
@@ -792,7 +780,7 @@ docker cp ./wallslice-backup/. shin-wallslice:/data/
 # Restore ownership on this dedicated volume before starting:
 docker run --rm --user 0 \
   --mount type=volume,src=shin-wallslice-data,dst=/data \
-  ghcr.io/jmdarling/shin-wallslice:2.2.0 true
+  ghcr.io/jmdarling/shin-wallslice:2.3.0 true
 docker start shin-wallslice
 ```
 
@@ -810,7 +798,7 @@ These container commands retain persistent volumes/appdata. **Deleting data is a
 the root exists, and the application can list and read its contents. Only
 recognized export paths are scanned. Check exact filename matches and separate
 different pictures sharing one name. Move duplicate originals, unsafe links
-or invalid targets aside after backing them up. Check image limits, free space
+or invalid targets aside after backing them up. Check image integrity, free space
 and destination permissions. Expand the dock for skipped sources and failures.
 After changes, interruptions or expired reviews, **Rescan** to keep completed
 files and retry only the remaining gaps.
@@ -835,10 +823,10 @@ Compose equivalents are `docker compose logs --tail 100 wallslice` and `docker c
 | Server saving missing                                   | Configure `outputDirectory` or `SHIN_WALLSLICE_OUTPUT_DIRECTORY` and restart; use a build containing v1.2.0. The action is intentionally hidden when unset.                                                                                                                                                                                                                                         |
 | Server save fails or is partial                         | Expand the activity dock and open **View save details** for saved/not-saved paths. Confirm the host mount is present, read-write, has free space, and grants UID/GID 1000 write/traverse permissions on the dedicated directory. Do not recursively change unrelated host ownership. Retry Save and review existing files; downloads still work. Move conflicting directories/links aside manually. |
 | Preferences cannot be saved or disappear                | Use **Retry saving preferences** in the activity dock after fixing data-directory write/traverse permissions. Confirm `/data` is mounted and you are using the same volume/project across replacement. Check for a configuration override changing the data path.                                                                                                                                   |
-| Image rejected                                          | Use one valid still JPEG/PNG/WebP. Check both compressed byte size and decoded pixel count; animation and oversized/corrupt images are rejected. Resize/re-encode externally or increase budgets only with enough actual resources.                                                                                                                                                                 |
+| Image rejected                                          | Choose a valid still JPEG, PNG or WebP. Re-encode damaged or animated images. Check upstream upload restrictions if the request never reaches the app.                                                                                                                                                                                                                                              |
 | Crop looks soft or cuts off the subject                 | Start with a larger source, change method/anchor, or drag the device's boundary. Exact output dimensions do not create missing source detail. AI recognition is best effort.                                                                                                                                                                                                                        |
 | Processing is busy                                      | Another operation is using the exclusive image/ZIP stage. Wait for it to finish, then retry. Avoid simultaneous operations in multiple tabs.                                                                                                                                                                                                                                                        |
-| Temporary storage is full / no job capacity             | Free space on the effective scratch filesystem. Start over in other active tabs or wait for abandoned jobs to expire. If increasing budgets, provide real capacity too. Do not delete live job files while processing.                                                                                                                                                                              |
+| All job slots are in use                                | Start over in unused tabs or wait for abandoned jobs to expire, then retry.                                                                                                                                                                                                                                                                                                                         |
 | Temporary wallpaper expired / outputs no longer current | For expiry or restart, start over and upload again. For stale outputs, wait for the current generation and retry from the app rather than reusing an old download URL.                                                                                                                                                                                                                              |
 | Pasting does nothing                                    | Ensure Input is active and the clipboard contains actual image data. Browser/OS clipboard formats vary; use Choose File or drag-and-drop instead.                                                                                                                                                                                                                                                   |
 | Original upload unavailable in ZIP/save                 | Upload the source again. ZIPs cannot complete without the original. For server saves, inspect saved/not-saved paths, correct storage or permissions, then retry and review any conflicts. A partial save is not complete.                                                                                                                                                                           |
@@ -846,7 +834,7 @@ Compose equivalents are `docker compose logs --tail 100 wallslice` and `docker c
 | OLEDify analysis fails                                  | Check vision support for two simultaneous images and strict JSON judgments; Retry starts a new bounded attempt. Manual edits remain protected. Downloads use current previews.                                                                                                                                                                                                                      |
 | AI naming/detection fails                               | Check the server-reachable API base URL, appended `/chat/completions` path, image-capable model, credentials, provider rate limits, and firewall. `localhost` inside a container points to that container. Fix the service/configuration, restart if settings changed, then Retry or upload again.                                                                                                  |
 | AI waits, finds no subject, or gives poor framing       | Requests time out after 30 seconds. No clear subject is a normal entropy fallback. Continue locally, move crops manually, or retry a failed task. Naming and detection can fail independently.                                                                                                                                                                                                      |
-| Memory kill or filesystem-full error                    | Check the host/container memory limit, effective planning budgets, free disk, and Docker writable-layer capacity. Reduce source dimensions or provide more resources; retry after recovery.                                                                                                                                                                                                         |
+| Memory kill or filesystem-full error                    | Check the host/container memory limit, free temporary and destination disk space, and Docker writable-layer capacity. Reduce source dimensions or provide more resources; retry after recovery.                                                                                                                                                                                                     |
 
 When reporting a problem in [GitHub Issues](https://github.com/jmdarling/shin-wallslice/issues), include your source revision (`git rev-parse --short HEAD`), architecture, installation method, sanitized settings, exact error, and reproduction steps. Redact tokens, private endpoint details, and private images from logs/screenshots. Do not paste an entire `docker inspect` response: it can expose environment credentials. A minimal non-sensitive image and its dimensions are more useful than a private wallpaper.
 

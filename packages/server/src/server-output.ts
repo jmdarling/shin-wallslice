@@ -44,7 +44,7 @@ const explain = (error: unknown) => {
 type ReadOperation =
   | { kind: 'list' }
   | { kind: 'probe'; names: string[] }
-  | { kind: 'read'; name: string; limit: number };
+  | { kind: 'read'; name: string };
 type DirectoryResult = {
   device?: string;
   inode?: string;
@@ -55,7 +55,7 @@ type DirectoryResult = {
 type DirectoryOperation =
   | ReadOperation
   | { kind: 'mkdir'; name: string }
-  | { kind: 'write'; name: string; contents: string; expected: string | null };
+  | { kind: 'write'; name: string; size: number; expected: string | null };
 
 // A subprocess's working directory pins the actual directory on POSIX hosts
 // without /proc. Validate its inode before doing anything, then use relative
@@ -89,8 +89,9 @@ export async function directoryOperation(
   }
   await commitFile(
     operation.name,
-    Buffer.from(operation.contents, 'base64'),
+    process.stdin,
     operation.expected,
+    operation.size,
   );
 }
 
@@ -98,14 +99,34 @@ async function inDirectory(
   handle: FileHandle,
   path: string,
   operation: DirectoryOperation,
+  contents?: Buffer,
 ) {
   const stat = await handle.stat({ bigint: true });
-  const script = `import { directoryOperation } from ${JSON.stringify(import.meta.url)}; let input=''; for await (const chunk of process.stdin) input+=chunk; try { const a=JSON.parse(input); const result=await directoryOperation(a.device,a.inode,a.operation); if(result?.contents) process.stdout.write(result.contents); else console.log(JSON.stringify(result ?? {})); } catch(e) { console.log(JSON.stringify({message:e.message,code:e.code})); process.exitCode=1; }`;
+  // Send only control data as JSON. Wallpaper bytes can exceed the JS string limit.
+  const script = `import { directoryOperation } from ${JSON.stringify(import.meta.url)};
+    try {
+      const {device,inode,operation}=JSON.parse(process.env.WALLSLICE_OPERATION);
+      const result=await directoryOperation(device,inode,operation);
+      if(result?.contents) process.stdout.write(result.contents);
+      else console.log(JSON.stringify(result ?? {}));
+    } catch(e) {
+      console.log(JSON.stringify({message:e.message,code:e.code}));
+      process.exitCode=1;
+    }`;
+  const command = JSON.stringify({
+    device: String(stat.dev),
+    inode: String(stat.ino),
+    operation,
+  });
   return new Promise<DirectoryResult>((resolve, reject) => {
     const child = spawn(
       process.execPath,
       ['--input-type=module', '-e', script],
-      { cwd: path, stdio: ['pipe', 'pipe', 'pipe'] },
+      {
+        cwd: path,
+        env: { ...process.env, WALLSLICE_OPERATION: command },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      },
     );
     const chunks: Buffer[] = [];
     child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -133,13 +154,7 @@ async function inDirectory(
         }
       }
     });
-    child.stdin.end(
-      JSON.stringify({
-        device: String(stat.dev),
-        inode: String(stat.ino),
-        operation,
-      }),
-    );
+    child.stdin.end(contents);
   });
 }
 
@@ -163,13 +178,8 @@ async function inspectDirectory(
   );
   try {
     const s = await handle.stat();
-    if (
-      !s.isFile() ||
-      s.nlink !== 1 ||
-      s.size > operation.limit ||
-      s.size === 0
-    )
-      throw new Error('Unsafe or oversized file');
+    if (!s.isFile() || s.nlink !== 1 || s.size === 0)
+      throw new Error('Unsafe or empty file');
     const data = Buffer.allocUnsafe(s.size);
     let offset = 0;
     while (offset < data.length) {
@@ -190,8 +200,9 @@ async function inspectDirectory(
 
 async function commitFile(
   target: string,
-  contents: Buffer,
+  contents: Buffer | NodeJS.ReadableStream,
   expected: string | null,
+  expectedSize?: number,
 ) {
   let temporary: string | undefined;
   try {
@@ -203,6 +214,11 @@ async function commitFile(
     const output = await open(temporary, 'wx', 0o644);
     try {
       await output.writeFile(contents);
+      if (
+        expectedSize !== undefined &&
+        (await output.stat()).size !== expectedSize
+      )
+        throw new Error('Incomplete transfer. Retry saving.');
       await output.sync();
     } finally {
       await output.close();
@@ -283,12 +299,17 @@ export class ServerOutput {
     expected: string | null,
   ) {
     if (process.platform !== 'linux')
-      await inDirectory(parent, directory, {
-        kind: 'write',
-        name: basename(target),
-        contents: contents.toString('base64'),
-        expected,
-      });
+      await inDirectory(
+        parent,
+        directory,
+        {
+          kind: 'write',
+          name: basename(target),
+          size: contents.length,
+          expected,
+        },
+        contents,
+      );
     else await commitFile(target, contents, expected);
   }
 

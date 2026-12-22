@@ -1,3 +1,5 @@
+import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
 import { registerFill } from './fill.js';
 import {
   mkdir,
@@ -9,7 +11,7 @@ import {
   readdir,
   realpath,
 } from 'node:fs/promises';
-import { createReadStream, openAsBlob } from 'node:fs';
+import { createReadStream, createWriteStream, openAsBlob } from 'node:fs';
 import { join, resolve, dirname, basename, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
@@ -47,7 +49,6 @@ for (const d of devices) {
     !Number.isInteger(d.width) ||
     !Number.isInteger(d.height) ||
     Math.min(d.width, d.height) < 1 ||
-    Math.max(d.width, d.height) > 16384 ||
     devices.filter((x) => x.id === d.id).length !== 1
   )
     throw new Error('Invalid bundled device catalog');
@@ -60,6 +61,17 @@ export const defaultPreferences: Preferences = {
   threshold: 16,
   organizeIntoDeviceFolders: false,
 };
+function resourceFailure(error: unknown) {
+  return (
+    error instanceof Error &&
+    (['ENOSPC', 'EDQUOT', 'ENOMEM', 'EFBIG'].includes(
+      (error as NodeJS.ErrnoException).code ?? '',
+    ) ||
+      /no space left|disk quota exceeded|out of memory|unable to allocate|cannot allocate memory/i.test(
+        error.message,
+      ))
+  );
+}
 function fail(message: string, statusCode = 400): never {
   throw Object.assign(new Error(message), { statusCode });
 }
@@ -267,23 +279,6 @@ export async function registerWorkflow(
       });
   };
   const MiB = 1024 * 1024;
-  const maxPixels = Math.floor(((config.memoryBudgetMiB - 768) * MiB) / 24);
-  const uploadLimit = Math.floor((config.memoryBudgetMiB * MiB) / 4);
-  if (devices.some((d) => d.width * d.height > maxPixels))
-    throw new Error(
-      'Bundled output dimensions exceed memoryBudgetMiB; increase the budget or reduce the preset dimensions',
-    );
-  // The upload allowance reserves the unchanged original retained alongside
-  // the normalized source and current render. Rerenders do not retain history.
-  const reservation =
-    uploadLimit +
-    maxPixels * 8 +
-    devices.reduce((sum, d) => sum + d.width * d.height * 10, 0) +
-    16 * MiB;
-  if (reservation > config.temporaryStorageMiB * MiB)
-    throw new Error(
-      'temporaryStorageMiB is too small for the memory budget and bundled output catalog',
-    );
   // Persistent outputs must never be swept as temporary jobs, including paths
   // whose existing ancestors are symlinks.
   if (config.outputDirectory) {
@@ -343,14 +338,12 @@ export async function registerWorkflow(
       app,
       serverOutput,
       devices,
-      maxPixels,
-      uploadLimit,
       config.jobTtlMinutes * 60000,
       config.maxJobs,
       exclusive,
     );
   const prepareImage = async (source: string) => {
-    const image = await sharp(source, { limitInputPixels: maxPixels })
+    const image = await sharp(source, { limitInputPixels: false })
       .timeout({ seconds: 30 })
       .resize(1024, 1024, { fit: 'inside', withoutEnlargement: true })
       .flatten({ background: '#ffffff' })
@@ -429,7 +422,6 @@ export async function registerWorkflow(
     serverSavingEnabled: !!serverOutput,
     preferences: saved,
     preferenceError,
-    limits: { maxPixels, uploadBytes: uploadLimit },
   }));
   let saving = Promise.resolve();
   app.put('/api/preferences', async (request) => {
@@ -464,23 +456,25 @@ export async function registerWorkflow(
         ? error.statusCode
         : 500;
     const message =
-      status === 413
-        ? `Image upload exceeds the configured ${Math.round(uploadLimit / MiB)} MiB memory allowance. Choose a smaller file.`
-        : error instanceof Error
-          ? error.message
-          : 'Image request failed. Please retry.';
+      error instanceof Error
+        ? error.message
+        : 'Image request failed. Please retry.';
+    if (resourceFailure(error)) {
+      app.log.error(error);
+      return reply.code(503).send({
+        message:
+          'Insufficient server resources. Check available disk space and memory, then retry.',
+      });
+    }
     if (status >= 500) app.log.error(error);
     void reply.code(status).send({ message });
   });
-  app.addContentTypeParser(
-    'application/octet-stream',
-    { parseAs: 'buffer', bodyLimit: uploadLimit },
-    (_req, body, done) => done(null, body),
+  app.addContentTypeParser('application/octet-stream', (_req, stream, done) =>
+    done(null, stream),
   );
   app.post(
     '/api/jobs',
     {
-      bodyLimit: uploadLimit,
       onRequest: async (request) => {
         if (busy || uploadOwner)
           fail('Image processing is busy. Please retry in a moment.', 503);
@@ -496,32 +490,34 @@ export async function registerWorkflow(
     async (request) =>
       exclusive(async () => {
         await sweep(true);
-        if (
-          jobs.size >=
-          Math.min(
-            config.maxJobs,
-            Math.floor((config.temporaryStorageMiB * MiB) / reservation),
-          )
-        )
+        if (jobs.size >= config.maxJobs)
           fail(
-            'Temporary storage is full. Start over in another open tab or wait for abandoned jobs to expire.',
+            'All job slots are in use. Start over in another open tab or wait for abandoned jobs to expire, then retry.',
             503,
           );
-        if (!Buffer.isBuffer(request.body) || !request.body.length)
+        if (!(request.body instanceof Readable))
           fail('Choose one JPEG, PNG, or WebP image.');
         const id = randomUUID(),
           directory = join(root, id);
         await mkdir(directory);
         try {
+          // Stream into the job directory so upload size does not determine RAM use.
+          const upload = join(directory, 'upload');
+          // Leave the socket open to return a useful error if the disk fills.
+          await pipeline(
+            request.body.iterator({ destroyOnReturn: false }),
+            createWriteStream(upload),
+          );
           let meta;
           try {
-            meta = await sharp(request.body, {
-              limitInputPixels: maxPixels,
+            meta = await sharp(upload, {
+              limitInputPixels: false,
               failOn: 'warning',
             }).metadata();
-          } catch {
+          } catch (error) {
+            if (resourceFailure(error)) throw error;
             fail(
-              `Cannot read this image. Choose a valid JPEG, PNG, or WebP within the decoded limit of ${maxPixels.toLocaleString()} pixels.`,
+              'Cannot read this image. Choose a valid still JPEG, PNG, or WebP.',
             );
           }
           if (
@@ -531,32 +527,28 @@ export async function registerWorkflow(
             fail(
               'Choose one still JPEG, PNG, or WebP image; animated and other formats are unsupported.',
             );
-          if (
-            !meta.width ||
-            !meta.height ||
-            meta.width * meta.height > maxPixels
-          )
-            fail(
-              'This image exceeds the configured decoded image memory budget. Choose a smaller image.',
-            );
+          if (!meta.width || !meta.height) fail('Invalid image dimensions.');
           const source = join(directory, 'source.png');
           try {
-            await sharp(request.body, {
-              limitInputPixels: maxPixels,
+            await sharp(upload, {
+              limitInputPixels: false,
               failOn: 'warning',
             })
               .autoOrient()
               .toColourspace('srgb')
               .png()
               .toFile(source);
-          } catch {
+          } catch (error) {
+            if (resourceFailure(error)) throw error;
             fail(
               'The image is corrupt or could not be decoded. Try another JPEG, PNG, or WebP.',
             );
           }
-          const normalized = await sharp(source).metadata();
+          const normalized = await sharp(source, {
+            limitInputPixels: false,
+          }).metadata();
           const original = `original.${meta.format === 'jpeg' ? 'jpg' : meta.format}`;
-          await writeFile(join(directory, original), request.body);
+          await rename(upload, join(directory, original));
           const job: StoredJob = {
             id,
             directory,
@@ -789,6 +781,7 @@ export async function registerWorkflow(
           return manifest;
         } catch (error) {
           await rm(dir, { recursive: true, force: true });
+          if (resourceFailure(error)) throw error;
           app.log.error(error);
           fail(
             'Image generation failed. Retry processing; your source and positions are still available.',

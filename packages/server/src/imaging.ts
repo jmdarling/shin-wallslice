@@ -35,7 +35,7 @@ export async function smartCrop(
   device: Device,
 ): Promise<Crop> {
   const crop = cropSize(width, height, device);
-  const { info } = await sharp(source)
+  const { info } = await sharp(source, { limitInputPixels: false })
     .autoOrient()
     .resize(crop.width, crop.height, {
       fit: 'cover',
@@ -71,7 +71,7 @@ export async function renderImage(
   oled: boolean,
   threshold: number,
 ) {
-  let pipeline = sharp(source);
+  let pipeline = sharp(source, { limitInputPixels: false });
   if (crop) pipeline = pipeline.extract(crop);
   pipeline = pipeline
     .resize(width, height, {
@@ -84,7 +84,10 @@ export async function renderImage(
     const { data, info } = await pipeline
       .raw()
       .toBuffer({ resolveWithObject: true });
-    await sharp(oledify(data, info.channels, threshold), { raw: info })
+    await sharp(oledify(data, info.channels, threshold), {
+      raw: info,
+      limitInputPixels: false,
+    })
       .png()
       .toFile(destination);
   } else await pipeline.png().toFile(destination);

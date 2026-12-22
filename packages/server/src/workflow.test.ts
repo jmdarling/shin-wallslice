@@ -20,11 +20,12 @@ afterEach(async () => {
   for (const fn of cleanups.reverse()) await fn();
   cleanups.length = 0;
 });
-async function setup() {
+async function setup(maxJobs = defaults.maxJobs) {
   const root = await mkdtemp(join(tmpdir(), 'wallslice-test-'));
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   const config = {
     ...defaults,
+    maxJobs,
     logLevel: 'silent' as const,
     dataDirectory: join(root, 'data'),
     temporaryDirectory: join(root, 'tmp'),
@@ -139,10 +140,15 @@ test('OLEDify cutoff is inclusive, checks all RGB channels, and retains alpha', 
   expect([...oledify(Buffer.from([0, 1, 0]), 3, 0)]).toEqual([0, 1, 0]);
   expect([...oledify(Buffer.from([255, 255, 255]), 3, 255)]).toEqual([0, 0, 0]);
 });
-test('upload validation permits retry and rejects corrupt, unsupported, animated and oversized decoded inputs', async () => {
+test('upload validation permits retry and rejects corrupt, unsupported, animated and malformed inputs', async () => {
   const { app } = await setup();
   for (const data of [
     Buffer.from('not an image'),
+    await sharp(Buffer.alloc(3 * 10 * 20).fill(255, 300), {
+      raw: { width: 10, height: 20, channels: 3, pageHeight: 10 },
+    })
+      .webp({ delay: [100, 100] })
+      .toBuffer(),
     await sharp(await image())
       .tiff()
       .toBuffer(),
@@ -156,7 +162,7 @@ test('upload validation permits retry and rejects corrupt, unsupported, animated
     });
     expect(r.statusCode).toBe(400);
   }
-  // A valid PNG header advertising a decompression bomb is rejected before decoding.
+  // Corrupt the PNG header without updating its checksum.
   const png = await image();
   png.writeUInt32BE(100000, 16);
   png.writeUInt32BE(100000, 20);
@@ -440,56 +446,54 @@ test('both ZIP layouts preserve current PNGs, safe names, and distinct selected 
   }
 }, 30000);
 
-test('storage admission is bounded, expired jobs release slots and disk, and startup reclaims abandoned process directories', async () => {
-  const { app, config, root } = await setup();
-  const job = await upload(app, await image());
-  const other = await upload(app, await image());
-  await upload(app, await image());
-  const full = await app.inject({
-    method: 'POST',
-    url: '/api/jobs',
-    headers: { 'Content-Type': 'application/octet-stream' },
-    payload: await image(),
-  });
-  expect(full.statusCode).toBe(503);
-  expect(full.json().message).toContain('storage');
-  const now = Date.now();
-  const original = Date.now;
-  Date.now = () => now + 31 * 60000;
-  try {
-    const expired = await app.inject({
+test.each([4, 2])(
+  'job capacity is %i, expired jobs release slots and disk, and startup reclaims abandoned process directories',
+  async (capacity) => {
+    const { app, config } = await setup(capacity);
+    const job = await upload(app, await image());
+    const other = await upload(app, await image());
+    for (let i = 2; i < capacity; i++) await upload(app, await image());
+    const full = await app.inject({
       method: 'POST',
-      url: `/api/jobs/${job.id}/render`,
-      payload: { crops: {}, oled: false, threshold: 0 },
+      url: '/api/jobs',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      payload: await image(),
     });
-    expect(expired.statusCode).toBe(404);
-    const replacement = await upload(app, await image());
-    expect(replacement.id).not.toBe(job.id);
-    const { readdir } = await import('node:fs/promises');
-    const processDir = (await readdir(config.temporaryDirectory))[0]!;
-    const diskJobs = await readdir(join(config.temporaryDirectory, processDir));
-    expect(diskJobs).not.toContain(job.id);
-    expect(diskJobs).not.toContain(other.id);
-  } finally {
-    Date.now = original;
-  }
-  await app.close();
-  const { mkdir, access } = await import('node:fs/promises');
-  const leftover = join(config.temporaryDirectory, 'wallslice-crashed');
-  await mkdir(leftover);
-  await writeFile(join(leftover, 'source.png'), 'abandoned');
-  const restarted = buildApp(config);
-  cleanups.push(() => restarted.close());
-  await restarted.ready();
-  await expect(access(leftover)).rejects.toThrow();
-  const tooSmall = buildApp({
-    ...config,
-    temporaryDirectory: join(root, 'small-tmp'),
-    temporaryStorageMiB: 1024,
-  });
-  await expect(tooSmall.ready()).rejects.toThrow('too small');
-  await tooSmall.close();
-});
+    expect(full.statusCode).toBe(503);
+    expect(full.json().message).toContain('job slots');
+    const now = Date.now();
+    const original = Date.now;
+    Date.now = () => now + 31 * 60000;
+    try {
+      const expired = await app.inject({
+        method: 'POST',
+        url: `/api/jobs/${job.id}/render`,
+        payload: { crops: {}, oled: false, threshold: 0 },
+      });
+      expect(expired.statusCode).toBe(404);
+      const replacement = await upload(app, await image());
+      expect(replacement.id).not.toBe(job.id);
+      const { readdir } = await import('node:fs/promises');
+      const processDir = (await readdir(config.temporaryDirectory))[0]!;
+      const diskJobs = await readdir(
+        join(config.temporaryDirectory, processDir),
+      );
+      expect(diskJobs).not.toContain(job.id);
+      expect(diskJobs).not.toContain(other.id);
+    } finally {
+      Date.now = original;
+    }
+    await app.close();
+    const { mkdir, access } = await import('node:fs/promises');
+    const leftover = join(config.temporaryDirectory, 'wallslice-crashed');
+    await mkdir(leftover);
+    await writeFile(join(leftover, 'source.png'), 'abandoned');
+    const restarted = buildApp(config);
+    cleanups.push(() => restarted.close());
+    await restarted.ready();
+    await expect(access(leftover)).rejects.toThrow();
+  },
+);
 
 test('overlapping processing requests fail clearly without corrupting the current job', async () => {
   const { app } = await setup();

@@ -74,8 +74,6 @@ export function registerFill(
   app: FastifyInstance,
   output: ServerOutput,
   devices: Device[],
-  maxPixels: number,
-  limit: number,
   ttl: number,
   maxScans: number,
   exclusive: <T>(work: () => Promise<T>) => Promise<T>,
@@ -104,12 +102,11 @@ export function registerFill(
     const { contents } = await output.inspect(source.folder, {
       kind: 'read',
       name: source.file,
-      limit,
     });
     return contents!;
   };
   const decode = (data: Buffer) =>
-    sharp(data, { limitInputPixels: maxPixels, failOn: 'warning' })
+    sharp(data, { limitInputPixels: false, failOn: 'warning' })
       .autoOrient()
       .toColourspace('srgb');
   async function review(
@@ -177,9 +174,7 @@ export function registerFill(
             'Target exists but is unsafe, unreadable or the wrong size. Move it aside and rescan.',
           );
         notes.push(
-          'Skipped ' +
-            source.file +
-            ' (unreadable, unsafe or outside image limits).',
+          'Skipped ' + source.file + ' (unreadable, unsafe or invalid image).',
         );
       }
     }

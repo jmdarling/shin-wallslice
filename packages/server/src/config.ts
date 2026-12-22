@@ -16,8 +16,6 @@ export interface RuntimeConfig {
   dataDirectory: string;
   temporaryDirectory: string;
   outputDirectory?: string;
-  memoryBudgetMiB: number;
-  temporaryStorageMiB: number;
   jobTtlMinutes: number;
   maxJobs: number;
   host: string;
@@ -46,8 +44,6 @@ export function validateConfig(value: unknown): RuntimeConfig {
         'dataDirectory',
         'temporaryDirectory',
         'outputDirectory',
-        'memoryBudgetMiB',
-        'temporaryStorageMiB',
         'jobTtlMinutes',
         'maxJobs',
       ].includes(key),
@@ -80,8 +76,6 @@ export function validateConfig(value: unknown): RuntimeConfig {
       'outputDirectory must be a nonempty path without control characters',
     );
   for (const [key, min, max] of [
-    ['memoryBudgetMiB', 1024, 3072],
-    ['temporaryStorageMiB', 1024, 65536],
     ['jobTtlMinutes', 1, 1440],
     ['maxJobs', 1, 16],
   ] as const) {
@@ -171,8 +165,6 @@ export const environmentSettings = {
   dataDirectory: 'DATA_DIRECTORY',
   temporaryDirectory: 'TEMPORARY_DIRECTORY',
   outputDirectory: 'OUTPUT_DIRECTORY',
-  memoryBudgetMiB: 'MEMORY_BUDGET_MIB',
-  temporaryStorageMiB: 'TEMPORARY_STORAGE_MIB',
   jobTtlMinutes: 'JOB_TTL_MINUTES',
   maxJobs: 'MAX_JOBS',
   'ai.enabled': 'AI_ENABLED',
@@ -241,6 +233,11 @@ export async function loadConfig(
 ): Promise<RuntimeConfig> {
   try {
     let config = validateConfig(await readConfiguration(defaultsPath, false));
+    const retired = {
+      memoryBudgetMiB: 'SHIN_WALLSLICE_MEMORY_BUDGET_MIB',
+      temporaryStorageMiB: 'SHIN_WALLSLICE_TEMPORARY_STORAGE_MIB',
+    };
+    const deprecated = new Set<string>();
     for (const path of explicitPath !== undefined
       ? [explicitPath]
       : [mountedPath, localPath]) {
@@ -249,8 +246,22 @@ export async function loadConfig(
         explicitPath === undefined,
       );
       if (override === undefined) continue;
+      if (override && typeof override === 'object') {
+        for (const key of Object.keys(retired)) {
+          if (Object.hasOwn(override, key)) {
+            deprecated.add(key);
+            Reflect.deleteProperty(override, key);
+          }
+        }
+      }
       config = validateOverride(config, override);
       break;
+    }
+    for (const [key, name] of Object.entries(retired)) {
+      if (deprecated.has(key) || environment[name] !== undefined)
+        console.warn(
+          `Deprecated setting ignored. Remove ${key} from JSON and ${name} from the environment if present.`,
+        );
     }
     for (const [setting, suffix] of Object.entries(environmentSettings)) {
       const name = `SHIN_WALLSLICE_${suffix}`;
@@ -273,8 +284,6 @@ export async function loadConfig(
           'oledNearBlackCutoff',
           'oledMaxVisionRequests',
           'port',
-          'memoryBudgetMiB',
-          'temporaryStorageMiB',
           'jobTtlMinutes',
           'maxJobs',
         ].includes(setting)

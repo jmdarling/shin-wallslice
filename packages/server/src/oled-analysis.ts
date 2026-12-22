@@ -12,7 +12,7 @@ export async function classifySource(
   let visible = 0,
     dark = 0;
   let remainder = Buffer.alloc(0);
-  const stream = sharp(source)
+  const stream = sharp(source, { limitInputPixels: false })
     .timeout({ seconds: 30 })
     .toColourspace('srgb')
     .ensureAlpha()
@@ -35,7 +35,7 @@ export async function classifySource(
 }
 
 export async function prepareComparison(source: string) {
-  return sharp(source)
+  return sharp(source, { limitInputPixels: false })
     .timeout({ seconds: 30 })
     .resize(1024, 1024, { fit: 'inside', withoutEnlargement: true })
     .toColourspace('srgb')

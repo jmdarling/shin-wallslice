@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { loadConfig, environmentSettings } from './config.js';
 import defaults from '../../../config/default.json' with { type: 'json' };
 import dockerDefaults from '../../../config/docker.json' with { type: 'json' };
@@ -114,8 +114,6 @@ test('every environment setting overrides JSON and environment-only AI is suppor
     dataDirectory: './private-data',
     temporaryDirectory: './private-tmp',
     outputDirectory: './output',
-    memoryBudgetMiB: 1024,
-    temporaryStorageMiB: 8192,
     jobTtlMinutes: 10,
     maxJobs: 2,
     ai: {
@@ -381,4 +379,27 @@ test('OLED settings support partial read-only JSON, decimal percent units and st
     await expect(
       f.load({ SHIN_WALLSLICE_OLED_MINIMUM_DARK_PERCENTAGE: raw }),
     ).rejects.toThrow();
+});
+
+test('retired budgets warn once per key even when set in both sources', async () => {
+  const f = await fixture();
+  using warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  await f.put(f.local, { memoryBudgetMiB: 1024, temporaryStorageMiB: 8192 });
+  expect(
+    await f.load({
+      SHIN_WALLSLICE_MEMORY_BUDGET_MIB: '2048',
+      SHIN_WALLSLICE_TEMPORARY_STORAGE_MIB: '4096',
+      SHIN_WALLSLICE_AI_TOKEN: 'private-token',
+    }),
+  ).toEqual({ ...defaults, ai: { ...defaults.ai, token: 'private-token' } });
+  expect(warn).toHaveBeenCalledTimes(2);
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringMatching(/memoryBudgetMiB.*SHIN_WALLSLICE_MEMORY_BUDGET_MIB/),
+  );
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringMatching(
+      /temporaryStorageMiB.*SHIN_WALLSLICE_TEMPORARY_STORAGE_MIB/,
+    ),
+  );
+  expect(JSON.stringify(warn.mock.calls)).not.toContain('private-token');
 });
